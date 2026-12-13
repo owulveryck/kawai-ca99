@@ -258,6 +258,10 @@ export const ackTo = (d) => [0xF0, 0x40, d[2], 0x07, 0x08, 0x02, d[6], d[7], d[8
 // Message fn 10 venant du piano -> { kind: 'sound'|'reverb'|'param', ... } ou null si inconnu.
 export function decodeParam(d) {
   const v1 = d[6], v2 = d[7], part = d[8], data = d.slice(9, -1);
+  // Le piano envoie aussi les parties Layer (08), Lower (09), quatre mains (0A, 0B), Global (0F) et MIDI (3x) :
+  // on ne retient que Main1 (00) et System (7F).
+  if (part !== MAIN1 && part !== SYSTEM) return null;
+  if (part === SYSTEM && v1 === 0x55) return null;
   if (v1 === 0x55 && v2 === 0x00 && data.length >= 3) {
     const s = SOUNDS.find((s) => s.msb === data[0] && s.lsb === data[1] && s.pc === data[2]);
     return s ? { kind: 'sound', value: s.name } : { kind: 'sound', value: null, raw: data };
