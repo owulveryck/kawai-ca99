@@ -302,9 +302,9 @@ $('groupes').addEventListener('change', (e) => {
 const pending = new Map();
 function changed(id) {
   markEdited();
-  if (!$('direct').checked || !out) return;
+  if (!$('direct').checked) return;
   clearTimeout(pending.get(id));
-  pending.set(id, setTimeout(() => { pending.delete(id); sendOne(id); }, 120));
+  pending.set(id, setTimeout(async () => { pending.delete(id); if (await connect()) sendOne(id); }, 120));
 }
 function messagesFor(id) {
   if (id === 'Sound') return [K.soundMessage(state.sound)];
@@ -369,8 +369,10 @@ function onMessage(ev) {
 function markSent(id) { const a = $('ack-' + id); if (a) { a.className = 'ack envoye'; a.title = 'Envoyé, en attente du piano'; } }
 function clearAcks() { document.querySelectorAll('.ack').forEach((a) => { a.className = 'ack'; a.title = ''; }); }
 
-$('connecter').onclick = async () => {
-  if (!navigator.requestMIDIAccess) return status('Web MIDI indisponible : ouvrez cette page dans Chrome.');
+// Connexion : au clic, à l'ouverture si Chrome a déjà autorisé le MIDI, et avant tout envoi.
+async function connect() {
+  if (out) return true;
+  if (!navigator.requestMIDIAccess) { status('Web MIDI indisponible : ouvrez cette page dans Chrome.'); return false; }
   try {
     midi = await navigator.requestMIDIAccess({ sysex: true });
     const pick = () => {
@@ -390,11 +392,13 @@ $('connecter').onclick = async () => {
     };
     midi.onstatechange = pick; pick();
   } catch (e) { status('Accès MIDI refusé (' + e.name + '). Autorisez le MIDI et les messages SysEx pour cette page.'); }
-};
+  return !!out;
+}
+$('connecter').onclick = connect;
 $('rendre').onclick = release;
 
 $('toutEnvoyer').onclick = async () => {
-  if (!out) return status('Connectez d’abord le piano.');
+  if (!(await connect())) return;
   try {
     const msgs = K.presetMessages(currentStatePreset(), { sync: false, release: false });
     $('toutEnvoyer').disabled = true; clearAcks();
@@ -435,7 +439,7 @@ function loadPreset(p) {
   $('nomPreset').textContent = p.name + (p.description ? ' : ' + p.description : '');
   render(); clearAcks(); renderPresets();
   tele({ ev: 'preset', name: p.name });
-  if ($('direct').checked && out) $('toutEnvoyer').click();
+  if ($('direct').checked) $('toutEnvoyer').click();
 }
 function markEdited() {
   if (currentPreset && !$('nomPreset').textContent.endsWith('(modifié)')) $('nomPreset').textContent += ' (modifié)';
@@ -491,6 +495,8 @@ await refreshPresets();
 if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }
 setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
 tele({ ev: 'page-load', ui: 'reglage' });
+// Déjà autorisé dans Chrome : on se connecte sans attendre de clic.
+navigator.permissions?.query({ name: 'midi', sysex: true }).then((r) => { if (r.state === 'granted') connect(); }).catch(() => {});
 </script>
 </body>
 </html>
