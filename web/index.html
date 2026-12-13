@@ -152,6 +152,7 @@ select.ctrl{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid v
   <main class="editeur">
     <div class="actions">
       <label><input type="checkbox" id="direct" checked> Envoyer chaque changement au piano</label>
+      <button class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici">Lire les réglages du piano</button>
       <button class="btn feutre" id="toutEnvoyer">Envoyer tout le réglage</button>
     </div>
     <p id="nomPreset">Réglage d'usine</p>
@@ -356,6 +357,7 @@ function onMessage(ev) {
   const m = K.parseIncoming(d);
   if (!m) return;
   if (m.type === 'mode' || m.type === 'sync') { setSynced(true); if (syncWaiter) { const w = syncWaiter; syncWaiter = null; w(); } }
+  if (m.type === 'param' || m.type === 'end') { send(K.ackTo(d)); onPianoValue(m, d); }
   if (m.type === 'async') { setSynced(false); clearTimeout(idleTimer); status('Le piano a repris la main (écran touché).'); }
   if (m.type === 'ack') {
     let id = m.param;
@@ -366,6 +368,39 @@ function onMessage(ev) {
     if (a) { a.className = 'ack recu'; void a.offsetWidth; a.classList.add('flash'); a.title = 'Reçu par le piano'; }
   }
 }
+// Valeurs envoyées par le piano : pendant une lecture, ou quand on règle quelque chose sur son écran.
+let reading = null;
+function onPianoValue(m, d) {
+  if (m.type === 'end') { if (reading) reading.done(); return; }
+  if (m.kind === 'sound' && m.value) state.sound = m.value;
+  else if (m.kind === 'reverb' && m.value !== undefined) state.reverb[m.key] = m.value;
+  else if (m.kind === 'param') (m.system ? state.system : state.vt)[m.id] = m.value;
+  else if (reading) reading.unknown.push(K.hex(d.slice(6, -1)));
+  if (reading) { reading.n++; reading.kick(); } else { clearTimeout(rerender); rerender = setTimeout(render, 150); }
+}
+let rerender;
+async function readAll() {
+  if (!(await connect())) return;
+  $('lire').disabled = true;
+  try {
+    await ensureSync();
+    const res = await new Promise((resolve) => {
+      let timer;
+      reading = { n: 0, unknown: [], done: () => resolve('fin'), kick: () => { clearTimeout(timer); timer = setTimeout(() => resolve('silence'), 1500); } };
+      timer = setTimeout(() => resolve('rien'), 3000);
+      send(K.REQUEST_ALL);
+    });
+    const { n, unknown } = reading; reading = null;
+    tele({ ev: 'read-all', end: res, n, unknown });
+    if (!n) return status('Le piano n’a pas répondu à la demande de lecture.');
+    currentPreset = null; $('nomPreset').textContent = 'Réglages lus sur le piano';
+    render(); renderPresets();
+    status(`Réglages lus sur le piano : ${n} valeurs${res === 'fin' ? '' : ' (lecture interrompue)'}.`);
+  } catch (e) { status(e.message); }
+  finally { reading = null; $('lire').disabled = false; }
+}
+$('lire').onclick = readAll;
+
 function markSent(id) { const a = $('ack-' + id); if (a) { a.className = 'ack envoye'; a.title = 'Envoyé, en attente du piano'; } }
 function clearAcks() { document.querySelectorAll('.ack').forEach((a) => { a.className = 'ack'; a.title = ''; }); }
 

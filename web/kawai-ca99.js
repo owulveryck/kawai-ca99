@@ -250,9 +250,42 @@ export function presetMessages(preset, { sync = true, release = true } = {}) {
   return out;
 }
 
+// Lecture de tous les réglages (requête « AllParameter » de l'application Kawai).
+// Le piano répond par un message fn 10 par réglage, dont il faut accuser réception, puis par un fn 03.
+export const REQUEST_ALL = [0xF0, 0x40, 0x7F, 0x02, 0x08, 0x02, 0x5F, 0x7F, 0x7F, 0xF7];
+export const ackTo = (d) => [0xF0, 0x40, d[2], 0x07, 0x08, 0x02, d[6], d[7], d[8], 0xF7];
+
+// Message fn 10 venant du piano -> { kind: 'sound'|'reverb'|'param', ... } ou null si inconnu.
+export function decodeParam(d) {
+  const v1 = d[6], v2 = d[7], part = d[8], data = d.slice(9, -1);
+  if (v1 === 0x55 && v2 === 0x00 && data.length >= 3) {
+    const s = SOUNDS.find((s) => s.msb === data[0] && s.lsb === data[1] && s.pc === data[2]);
+    return s ? { kind: 'sound', value: s.name } : { kind: 'sound', value: null, raw: data };
+  }
+  if (v1 === 0x55 && v2 === 0x07) return { kind: 'reverb', key: 'on', value: data[0] !== 0 };
+  if (v1 === 0x55 && v2 === 0x08) return { kind: 'reverb', key: 'type', value: REVERB_TYPES.find((t) => t.byte === data[0])?.value };
+  if (v1 === 0x55 && v2 === 0x03) return { kind: 'reverb', key: 'depth', value: data[0] };
+  if (v1 === 0x55 && v2 === 0x09) return { kind: 'reverb', key: 'time', value: data[0] };
+  const p = PARAMS.find((p) => p.v1 === v1 && p.v2 === v2 && !!p.system === (part === SYSTEM));
+  if (!p || !data.length) return null;
+  if (p.kind === 'enum') {
+    const o = p.options.find((o) => o.byte === data[0]);
+    return o ? { kind: 'param', id: p.id, system: !!p.system, value: o.value } : null;
+  }
+  if (p.kind === 'temperament') {
+    const o = p.options.find((o) => o.byte === data[0]);
+    return o ? { kind: 'param', id: p.id, value: { type: o.value, key: p.keys[data[1]] || 'C' } } : null;
+  }
+  let best = p.min, err = Infinity;
+  for (let n = p.min; n <= p.max; n++) { const e = Math.abs(p.toByte(n) - data[0]); if (e < err) { err = e; best = n; } }
+  return { kind: 'param', id: p.id, system: !!p.system, value: best };
+}
+
 // Messages reçus du piano.
 export function parseIncoming(d) {
   if (d[0] !== 0xF0 || d[1] !== 0x40) return null;
+  if (d[3] === 0x10) return { type: 'param', ...(decodeParam(d) || { kind: 'unknown' }) };
+  if (d[3] === 0x03) return { type: 'end', v1: d[6], v2: d[7] };
   if (d[3] === 0x07 && d[4] === 0x04 && d[5] === 0x1E) {
     const p = PARAMS.find((p) => p.v1 === d[6] && p.v2 === d[7]);
     return { type: 'ack', v1: d[6], v2: d[7], param: p?.id || (d[6] === 0x55 && d[7] === 0x00 ? 'Sound' : null) };
