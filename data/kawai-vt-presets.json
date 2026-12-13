@@ -1,0 +1,343 @@
+[
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Réglage d’usine",
+    "description": "Le réglage standard du Virtual Technician. (preset Kawai « Default »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Normal",
+      "MinimumTouch": 1,
+      "Voicing": "Normal",
+      "TopboardSimulation": "Open3",
+      "DecayTime": 5,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Normal",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 5,
+      "StringResonance": 5,
+      "UndampedStringResonance": 5,
+      "CabinetResonance": 1,
+      "DamperNoise": 5,
+      "KeyOffEffect": 5,
+      "FallbackNoise": 5,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 0,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 5
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Sans bruits",
+    "description": "Bruits d’étouffoirs et de touches supprimés. (preset Kawai « Noiseless »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Normal",
+      "MinimumTouch": 1,
+      "Voicing": "Normal",
+      "TopboardSimulation": "Open1",
+      "DecayTime": 5,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Normal",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 0,
+      "StringResonance": 0,
+      "UndampedStringResonance": 0,
+      "CabinetResonance": 0,
+      "DamperNoise": 0,
+      "KeyOffEffect": 0,
+      "FallbackNoise": 0,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 0,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 3
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Résonance profonde",
+    "description": "Résonances renforcées. (preset Kawai « Deep Resonance »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Normal",
+      "MinimumTouch": 1,
+      "Voicing": "Normal",
+      "TopboardSimulation": "Open2",
+      "DecayTime": 6,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Wide",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 10,
+      "StringResonance": 10,
+      "UndampedStringResonance": 10,
+      "CabinetResonance": 10,
+      "DamperNoise": 5,
+      "KeyOffEffect": 7,
+      "FallbackNoise": 5,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 3,
+      "HalfPedalAdjust": 1,
+      "SoftPedalDepth": 3
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Résonance légère",
+    "description": "Résonances réduites. (preset Kawai « Light Resonance »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Normal",
+      "MinimumTouch": 1,
+      "Voicing": "Normal",
+      "TopboardSimulation": "Open3",
+      "DecayTime": 7,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Normal",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 1,
+      "StringResonance": 1,
+      "UndampedStringResonance": 0,
+      "CabinetResonance": 0,
+      "DamperNoise": 1,
+      "KeyOffEffect": 1,
+      "FallbackNoise": 5,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 1,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 3
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Feutré",
+    "description": "Un son sombre. (preset Kawai « Soft »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Heavy3",
+      "MinimumTouch": 1,
+      "Voicing": "Bright2",
+      "TopboardSimulation": "Open1",
+      "DecayTime": 5,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Wide",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 10,
+      "StringResonance": 2,
+      "UndampedStringResonance": 2,
+      "CabinetResonance": 10,
+      "DamperNoise": 5,
+      "KeyOffEffect": 5,
+      "FallbackNoise": 5,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 0,
+      "HalfPedalAdjust": 7,
+      "SoftPedalDepth": 9
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Brillant",
+    "description": "Son clair et brillant, résonances et bruits réduits. (preset Kawai « Brilliant »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Light3",
+      "MinimumTouch": 4,
+      "Voicing": "Bright2",
+      "TopboardSimulation": "Open3",
+      "DecayTime": 8,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Wide",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "High Damping",
+      "DamperResonance": 4,
+      "StringResonance": 2,
+      "UndampedStringResonance": 3,
+      "CabinetResonance": 8,
+      "DamperNoise": 5,
+      "KeyOffEffect": 2,
+      "FallbackNoise": 1,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 4,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 3
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Net",
+    "description": "Un son brillant. (preset Kawai « Clean »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Normal",
+      "MinimumTouch": 4,
+      "Voicing": "Bright1",
+      "TopboardSimulation": "Open3",
+      "DecayTime": 6,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Wide",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 7,
+      "StringResonance": 7,
+      "UndampedStringResonance": 9,
+      "CabinetResonance": 7,
+      "DamperNoise": 5,
+      "KeyOffEffect": 2,
+      "FallbackNoise": 1,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 5,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 3
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Ample",
+    "description": "Un son dynamique. (preset Kawai « Full »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Light3",
+      "MinimumTouch": 9,
+      "Voicing": "Dynamic",
+      "TopboardSimulation": "Open3",
+      "DecayTime": 8,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Wide",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 10,
+      "StringResonance": 10,
+      "UndampedStringResonance": 10,
+      "CabinetResonance": 1,
+      "DamperNoise": 5,
+      "KeyOffEffect": 9,
+      "FallbackNoise": 8,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 5,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 3
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Sombre",
+    "description": "Un son doux. (preset Kawai « Dark »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Heavy3",
+      "MinimumTouch": 3,
+      "Voicing": "Mellow1",
+      "TopboardSimulation": "Open1",
+      "DecayTime": 7,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Normal",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 8,
+      "StringResonance": 5,
+      "UndampedStringResonance": 4,
+      "CabinetResonance": 7,
+      "DamperNoise": 5,
+      "KeyOffEffect": 3,
+      "FallbackNoise": 7,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 4,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 7
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Riche",
+    "description": "Son net, pour les pièces à grande amplitude dynamique. (preset Kawai « Rich »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Light3",
+      "MinimumTouch": 2,
+      "Voicing": "Dynamic",
+      "TopboardSimulation": "Open3",
+      "DecayTime": 7,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Wide",
+      "Temperament": {
+        "type": "Equal",
+        "key": "C"
+      },
+      "KeyVolume": "Normal",
+      "DamperResonance": 8,
+      "StringResonance": 10,
+      "UndampedStringResonance": 8,
+      "CabinetResonance": 2,
+      "DamperNoise": 5,
+      "KeyOffEffect": 7,
+      "FallbackNoise": 8,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 2,
+      "HalfPedalAdjust": 6,
+      "SoftPedalDepth": 6
+    }
+  },
+  {
+    "format": "kawai-ca99-preset/1",
+    "name": "Historique",
+    "description": "Pour le répertoire classique, en tempérament Werckmeister. (preset Kawai « Historical »)",
+    "source": "kawai",
+    "vt": {
+      "TouchCurve": "Light4",
+      "MinimumTouch": 1,
+      "Voicing": "Bright2",
+      "TopboardSimulation": "Closed1",
+      "DecayTime": 3,
+      "DCAReleaseTime": 5,
+      "StretchTuning": "Normal",
+      "Temperament": {
+        "type": "Werckmeister",
+        "key": "C"
+      },
+      "KeyVolume": "Center Damping",
+      "DamperResonance": 1,
+      "StringResonance": 1,
+      "UndampedStringResonance": 1,
+      "CabinetResonance": 1,
+      "DamperNoise": 5,
+      "KeyOffEffect": 1,
+      "FallbackNoise": 8,
+      "KeyAttackNoise": 5,
+      "HammerDelay": 4,
+      "HalfPedalAdjust": 5,
+      "SoftPedalDepth": 3
+    }
+  }
+]

@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réglage du CA99</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,750&family=Spectral:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --fiche:#E8ECEF;      /* fond : fiche d'atelier */
+  --papier:#F6F8F9;     /* panneaux */
+  --ebene:#20242A;      /* encre */
+  --gris:#5E6670;       /* texte secondaire */
+  --trait:#C9D0D6;      /* filets */
+  --feutre:#A8243A;     /* rouge du feutre : action, accusé de réception */
+  --laiton:#9C7A35;     /* valeurs */
+  --epicea:#D8C59B;     /* glissières */
+  --ui:"Bricolage Grotesque",system-ui,sans-serif;
+  --texte:"Spectral",Georgia,serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--fiche);color:var(--ebene)}
+body{margin:0;font:16px/1.5 var(--ui);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--feutre);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* En-tête */
+.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:18px clamp(16px,3vw,40px);border-bottom:1px solid var(--trait)}
+.bandeau h1{font-size:clamp(26px,3.4vw,40px);font-weight:750;letter-spacing:-.02em;line-height:1;margin:0;font-variation-settings:"opsz" 96}
+.bandeau h1 small{display:block;font:italic 400 15px/1.3 var(--texte);letter-spacing:0;color:var(--gris);margin-top:6px}
+.etat{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.lampe{width:12px;height:12px;border-radius:50%;background:var(--trait);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.lampe.on{background:var(--laiton)}
+.lampe.sync{background:var(--feutre)}
+#statut{color:var(--gris);font-size:15px;max-width:42ch}
+.btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--ebene);background:transparent;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--papier)}
+.btn.plein{background:var(--ebene);color:var(--papier)}
+.btn.plein:hover{background:#000}
+.btn.feutre{background:var(--feutre);border-color:var(--feutre);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Mise en page */
+.atelier{display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:900px){.atelier{grid-template-columns:minmax(0,1fr)}}
+
+/* Presets */
+.presets{position:sticky;top:0;max-height:100vh;overflow:auto;padding:20px clamp(16px,2vw,24px);border-right:1px solid var(--trait)}
+@media(max-width:900px){.presets{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--trait)}}
+.presets h2{font-size:20px;margin:0 0 4px}
+.presets h3{font-size:15px;font-weight:600;color:var(--gris);margin:22px 0 6px}
+.presets ul{list-style:none;margin:0;padding:0}
+.preset{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:10px;cursor:pointer}
+.preset:hover{background:var(--papier)}
+.preset[aria-current=true]{background:var(--papier);box-shadow:inset 3px 0 0 var(--feutre)}
+.preset b{display:block;font-weight:600}
+.preset span{display:block;font:400 14px/1.35 var(--texte);color:var(--gris)}
+.preset.err span{color:var(--feutre)}
+.vide{font:italic 15px/1.45 var(--texte);color:var(--gris);padding:4px 12px}
+.sauver{margin-top:22px;padding-top:16px;border-top:1px solid var(--trait);display:grid;gap:8px}
+.sauver input{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--trait);background:var(--papier)}
+
+/* Éditeur */
+.editeur{padding:20px clamp(16px,3vw,40px) 64px;max-width:1100px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.actions label{display:flex;align-items:center;gap:8px;font-size:15px;margin-right:auto}
+.actions input[type=checkbox]{width:20px;height:20px;accent-color:var(--feutre)}
+#nomPreset{font:italic 400 18px/1.4 var(--texte);color:var(--gris);margin:4px 0 18px}
+
+.groupe{border-top:1px solid var(--ebene);padding:18px 0 8px;display:grid;grid-template-columns:180px minmax(0,1fr);gap:8px 32px}
+@media(max-width:700px){.groupe{grid-template-columns:minmax(0,1fr)}}
+.groupe>h2{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
+.params{display:grid;gap:4px}
+.param{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) 14px;gap:6px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--trait)}
+.param:last-child{border-bottom:0}
+@media(max-width:700px){.param{grid-template-columns:minmax(0,1fr) 14px}.param .ctrl{grid-column:1/-1;grid-row:2}}
+.param>label,.param>.nom{font-weight:600;font-size:16px}
+.param .aide{grid-column:1/-1;font:400 14.5px/1.45 var(--texte);color:var(--gris);max-width:72ch;margin:-2px 0 0}
+.ack{width:10px;height:10px;border-radius:50%;background:transparent;border:1px solid var(--trait);justify-self:end}
+.ack.envoye{border-color:var(--laiton)}
+.ack.recu{background:var(--feutre);border-color:var(--feutre)}
+.ack.flash{animation:flash .6s ease-out}
+@keyframes flash{from{box-shadow:0 0 0 0 rgba(168,36,58,.6)}to{box-shadow:0 0 0 10px rgba(168,36,58,0)}}
+
+/* Niveaux */
+.niveau{display:flex;align-items:center;gap:14px}
+.niveau output{min-width:3.2ch;text-align:right;font-weight:600;color:var(--laiton);font-size:18px}
+input[type=range]{flex:1;appearance:none;height:28px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--laiton) var(--p,50%),var(--epicea) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--papier);border:2px solid var(--ebene)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--epicea)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--laiton)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--papier);border:2px solid var(--ebene)}
+
+/* Choix */
+.choix{display:flex;flex-wrap:wrap;gap:6px;border:0;margin:0;padding:0}
+.choix label{position:relative}
+.choix input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.choix span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--trait);background:var(--papier);font-size:15px}
+.choix input:checked+span{background:var(--ebene);border-color:var(--ebene);color:var(--papier)}
+.choix input:focus-visible+span{outline:3px solid var(--feutre);outline-offset:2px}
+select.ctrl{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--trait);background:var(--papier);font-size:16px;max-width:100%}
+
+/* Courbe de toucher : la pièce maîtresse */
+.toucher{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);gap:12px 28px;align-items:center;padding:6px 0 14px;border-bottom:1px solid var(--trait)}
+@media(max-width:700px){.toucher{grid-template-columns:minmax(0,1fr)}}
+.courbe{width:100%;max-width:320px;aspect-ratio:1;display:block;justify-self:end}
+.courbe .grille line{stroke:var(--trait);stroke-width:1}
+.courbe .ref{fill:none;stroke:var(--laiton);stroke-width:1.5;stroke-dasharray:4 5}
+.courbe .active{fill:none;stroke:var(--feutre);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;transition:d .45s cubic-bezier(.3,.7,.2,1)}
+.courbe text{font:400 12px var(--texte);fill:var(--gris)}
+.echelle{display:flex;justify-content:space-between;font:italic 14px var(--texte);color:var(--gris);margin-top:8px;max-width:560px}
+.courbes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:560px}
+.courbes span{justify-content:center;width:100%;padding:0 6px}
+.courbes label:last-child{grid-column:span 5}
+
+.journal{margin-top:28px;font:14px/1.5 var(--texte);color:var(--gris)}
+.journal summary{cursor:pointer;font:600 15px var(--ui);color:var(--ebene)}
+.journal ol{margin:8px 0 0;padding-left:20px;max-height:220px;overflow:auto}
+.journal code{font:13px/1.4 ui-monospace,monospace;color:var(--ebene)}
+</style>
+</head>
+<body>
+<header class="bandeau">
+  <h1>Réglage du CA99<small>Le Virtual Technician, réglé depuis l'ordinateur</small></h1>
+  <div class="etat">
+    <span class="lampe" id="lampe" aria-hidden="true"></span>
+    <span id="statut" role="status">Piano non connecté</span>
+    <button class="btn plein" id="connecter">Connecter le piano</button>
+    <button class="btn" id="rendre" hidden>Rendre la main au piano</button>
+  </div>
+</header>
+
+<div class="atelier">
+  <aside class="presets" aria-labelledby="titrePresets">
+    <h2 id="titrePresets">Presets</h2>
+    <h3>Mes presets</h3>
+    <ul id="mesPresets"></ul>
+    <h3>Presets Kawai</h3>
+    <ul id="presetsKawai"></ul>
+    <form class="sauver" id="formSauver">
+      <h3 style="margin:0">Enregistrer le réglage actuel</h3>
+      <input id="sauverNom" placeholder="Nom du preset" required aria-label="Nom du preset">
+      <input id="sauverDesc" placeholder="Description (facultatif)" aria-label="Description du preset">
+      <button class="btn" type="submit">Enregistrer le preset</button>
+    </form>
+  </aside>
+
+  <main class="editeur">
+    <div class="actions">
+      <label><input type="checkbox" id="direct" checked> Envoyer chaque changement au piano</label>
+      <button class="btn feutre" id="toutEnvoyer">Envoyer tout le réglage</button>
+    </div>
+    <p id="nomPreset">Réglage d'usine</p>
+    <div id="groupes"></div>
+    <details class="journal">
+      <summary>Messages échangés avec le piano</summary>
+      <ol id="journal" reversed></ol>
+    </details>
+  </main>
+</div>
+
+<script>
+// Remonte les erreurs JavaScript dans lab-events.log pour le diagnostic.
+addEventListener('error', (e) => fetch('/log', { method: 'POST', body: JSON.stringify({ app: 'reglage', ev: 'js-error', msg: e.message, line: e.lineno }) }));
+addEventListener('unhandledrejection', (e) => fetch('/log', { method: 'POST', body: JSON.stringify({ app: 'reglage', ev: 'js-reject', msg: String(e.reason && e.reason.message || e.reason) }) }));
+</script>
+<script type="module">
+import * as K from './kawai-ca99.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tele = (o) => fetch('/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'reglage', ...o }), keepalive: true }).catch(() => {});
+
+// ---------- État ----------
+const CURVES = await fetch('/data/touch-curves.json').then((r) => r.json());
+let presets = [];
+let KAWAI_DEFAULT = null;
+const state = { sound: 'SK-EX Concert', vt: {}, system: {}, reverb: { on: true, type: 'Small Hall', depth: 38 } };
+const store = (p) => (p.system ? state.system : state.vt);
+let currentPreset = null;
+let midi = null, out = null, synced = false, idleTimer = null;
+
+// ---------- Rendu des paramètres ----------
+const rowId = (id) => 'p-' + id;
+function levelLabel(p, v) { return p.min === 0 && v === 0 ? 'Off' : String(v); }
+function pct(p, v) { return ((v - p.min) / (p.max - p.min)) * 100 + '%'; }
+
+function ctrlHtml(p) {
+  let v = store(p)[p.id];
+  if (p.system && v === undefined && p.kind === 'level') v = p.default;
+  if (p.kind === 'level') {
+    return `<div class="niveau ctrl"><input type="range" id="in-${p.id}" min="${p.min}" max="${p.max}" step="1" value="${v}" style="--p:${pct(p, v)}" aria-describedby="aide-${p.id}"><output for="in-${p.id}" id="out-${p.id}">${levelLabel(p, v)}</output></div>`;
+  }
+  if (p.kind === 'temperament') {
+    const t = v || { type: 'Equal', key: 'C' };
+    return `<div class="ctrl" style="display:flex;flex-wrap:wrap;gap:8px">
+      <select class="ctrl" id="in-${p.id}" aria-label="Tempérament">${p.options.map((o) => `<option value="${o.value}"${o.value === t.type ? ' selected' : ''}>${o.label}</option>`).join('')}</select>
+      <select class="ctrl" id="key-${p.id}" aria-label="Tonalité du tempérament"${t.type === 'Equal' ? ' disabled' : ''}>${p.keys.map((k, i) => `<option value="${k}"${k === t.key ? ' selected' : ''}>${p.keyLabels[i]}</option>`).join('')}</select></div>`;
+  }
+  if (p.options.length > 7) {
+    return `<select class="ctrl" id="in-${p.id}" aria-label="${esc(p.label)}">${p.options.map((o) => `<option value="${o.value}"${o.value === v ? ' selected' : ''}>${o.label}</option>`).join('')}</select>`;
+  }
+  return `<fieldset class="choix ctrl" aria-label="${esc(p.label)}">${p.options.map((o) => `<label><input type="radio" name="in-${p.id}" value="${o.value}"${o.value === v ? ' checked' : ''}><span>${o.label}</span></label>`).join('')}</fieldset>`;
+}
+
+function touchHtml() {
+  const p = K.paramById('TouchCurve');
+  const order = ['Light4', 'Light3', 'Light2', 'Light1', 'Normal', 'Heavy1', 'Heavy2', 'Heavy3', 'Heavy4', 'Off'];
+  const opts = order.map((v) => p.options.find((o) => o.value === v));
+  return `<div class="toucher" id="${rowId('TouchCurve')}">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span class="nom" style="font-weight:600">${p.label}</span><span class="ack" id="ack-TouchCurve" title="Accusé de réception du piano"></span>
+      </div>
+      <fieldset class="choix courbes" aria-label="${p.label}">${opts.map((o) => `<label><input type="radio" name="in-TouchCurve" value="${o.value}"${o.value === state.vt.TouchCurve ? ' checked' : ''}><span>${o.label}</span></label>`).join('')}</fieldset>
+      <div class="echelle"><span>plus léger</span><span>plus lourd</span></div>
+      <p class="aide" id="aide-TouchCurve" style="font:400 14.5px/1.45 var(--texte);color:var(--gris);margin:10px 0 0;max-width:60ch">${p.help}</p>
+    </div>
+    <svg class="courbe" viewBox="-28 -8 168 168" role="img" aria-label="Volume produit selon la force de frappe">
+      <g class="grille">${[0, 32, 64, 96, 128].map((t) => `<line x1="${t}" y1="0" x2="${t}" y2="128"/><line x1="0" y1="${t}" x2="128" y2="${t}"/>`).join('')}</g>
+      <path class="ref" d="${curvePath('Normal')}"/>
+      <path class="active" id="courbe" d="${curvePath(state.vt.TouchCurve)}"/>
+      <text x="64" y="152" text-anchor="middle">force de frappe</text>
+      <text x="-14" y="64" text-anchor="middle" transform="rotate(-90 -14 64)">volume</text>
+    </svg>
+  </div>`;
+}
+function curvePath(name) {
+  const d = CURVES[name] || CURVES.Normal;
+  return 'M' + d.map((y, x) => `${x},${(127 - y).toFixed(1)}`).join(' L');
+}
+
+function render() {
+  const rendering = K.isRendering(state.sound);
+  const html = [];
+  // Son
+  html.push(`<section class="groupe"><h2>Son</h2><div class="params">
+    <div class="param" id="${rowId('Sound')}"><label for="in-Sound">Son de piano</label>
+      <select class="ctrl" id="in-Sound">${K.SOUNDS.map((s) => `<option${s.name === state.sound ? ' selected' : ''}>${s.name}</option>`).join('')}</select>
+      <span class="ack" id="ack-Sound" title="Accusé de réception du piano"></span>
+      <p class="aide">${rendering ? 'SK-EX Rendering modélise lui-même les résonances : ses réglages propres sont en bas de page.' : 'Les réglages ci-dessous s’appliquent au son choisi.'}</p></div>
+  </div></section>`);
+  for (const g of K.GROUPS) {
+    const ps = K.PARAMS.filter((p) => p.group === g.id && !(p.renderingOnly && !rendering) && !(p.renderingHidden && rendering)
+      && !(p.showIf && Object.entries(p.showIf).some(([k, v]) => state.system[k] !== v)));
+    if (!ps.length) continue;
+    html.push(`<section class="groupe"><h2>${g.label}</h2><div class="params">`);
+    if (g.id === 'piece') html.push('<p class="aide" style="font:italic 15px/1.45 var(--texte);color:var(--gris);margin:4px 0 6px">Ces réglages concernent le piano entier et ne changent pas avec les presets musicaux. Le piano ne communique pas leur valeur actuelle : rien n’est coché tant que vous ne les avez pas réglés ici.</p>');
+    for (const p of ps) {
+      if (p.id === 'TouchCurve') { html.push(touchHtml()); continue; }
+      const lbl = p.kind === 'level' ? `<label for="in-${p.id}">${p.label}</label>` : `<span class="nom">${p.label}</span>`;
+      html.push(`<div class="param" id="${rowId(p.id)}">${lbl}${ctrlHtml(p)}<span class="ack" id="ack-${p.id}" title="Accusé de réception du piano"></span><p class="aide" id="aide-${p.id}">${p.help}</p></div>`);
+    }
+    html.push('</div></section>');
+  }
+  // Réverbération
+  const r = state.reverb;
+  html.push(`<section class="groupe"><h2>Réverbération</h2><div class="params">
+    <div class="param"><span class="nom">Réverbération</span><fieldset class="choix ctrl" aria-label="Réverbération"><label><input type="radio" name="rev-on" value="1"${r.on ? ' checked' : ''}><span>Activée</span></label><label><input type="radio" name="rev-on" value="0"${r.on ? '' : ' checked'}><span>Désactivée</span></label></fieldset><span class="ack" id="ack-Reverb"></span></div>
+    <div class="param"><span class="nom">Lieu</span><fieldset class="choix ctrl" aria-label="Lieu de la réverbération">${K.REVERB_TYPES.map((t) => `<label><input type="radio" name="rev-type" value="${t.value}"${t.value === r.type ? ' checked' : ''}><span>${t.label}</span></label>`).join('')}</fieldset><span class="ack" id="ack-ReverbType"></span></div>
+    <div class="param"><label for="rev-depth">Profondeur</label><div class="niveau ctrl"><input type="range" id="rev-depth" min="0" max="127" value="${r.depth}" style="--p:${(r.depth / 127) * 100}%"><output id="rev-depth-out">${r.depth}</output></div><span class="ack" id="ack-ReverbDepth"></span></div>
+  </div></section>`);
+  $('groupes').innerHTML = html.join('');
+}
+
+// ---------- Interaction ----------
+$('groupes').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.type === 'range' && t.id.startsWith('in-')) {
+    const id = t.id.slice(3), p = K.paramById(id), v = +t.value;
+    store(p)[id] = v; t.style.setProperty('--p', pct(p, v)); $('out-' + id).textContent = levelLabel(p, v);
+    changed(id);
+  } else if (t.id === 'rev-depth') {
+    state.reverb.depth = +t.value; t.style.setProperty('--p', (t.value / 127) * 100 + '%'); $('rev-depth-out').textContent = t.value;
+    changed('ReverbDepth');
+  }
+});
+$('groupes').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'in-Sound') { state.sound = t.value; render(); changed('Sound'); return; }
+  if (t.id === 'in-Temperament' || t.id === 'key-Temperament') {
+    state.vt.Temperament = { type: $('in-Temperament').value, key: $('key-Temperament').value };
+    $('key-Temperament').disabled = state.vt.Temperament.type === 'Equal';
+    changed('Temperament'); return;
+  }
+  if (t.name === 'rev-on') { state.reverb.on = t.value === '1'; changed('Reverb'); return; }
+  if (t.name === 'rev-type') { state.reverb.type = t.value; changed('ReverbType'); return; }
+  if (t.type === 'radio' && t.name.startsWith('in-')) {
+    const id = t.name.slice(3); store(K.paramById(id))[id] = t.value;
+    if (id === 'ToneControl') render();
+    if (id === 'TouchCurve') $('courbe').setAttribute('d', curvePath(t.value));
+    changed(id); return;
+  }
+  if (t.tagName === 'SELECT' && t.id.startsWith('in-')) { const id = t.id.slice(3); store(K.paramById(id))[id] = t.value; changed(id); }
+});
+
+// Envoi direct, regroupé par paramètre (les glissières envoient au plus toutes les 120 ms).
+const pending = new Map();
+function changed(id) {
+  markEdited();
+  if (!$('direct').checked || !out) return;
+  clearTimeout(pending.get(id));
+  pending.set(id, setTimeout(() => { pending.delete(id); sendOne(id); }, 120));
+}
+function messagesFor(id) {
+  if (id === 'Sound') return [K.soundMessage(state.sound)];
+  if (id === 'Reverb') return K.reverbMessages({ on: state.reverb.on });
+  if (id === 'ReverbType') return K.reverbMessages({ type: state.reverb.type });
+  if (id === 'ReverbDepth') return K.reverbMessages({ depth: state.reverb.depth });
+  return [K.paramMessage(id, store(K.paramById(id))[id])];
+}
+async function sendOne(id) {
+  try {
+    await ensureSync();
+    for (const m of messagesFor(id)) { send(m); markSent(id); }
+  } catch (e) { status(e.message); }
+}
+
+// ---------- MIDI ----------
+function send(bytes) {
+  if (!out) throw new Error('Piano non connecté');
+  out.send(bytes); log('→', bytes); tele({ ev: 'midi', dir: 'out', hex: K.hex(bytes) });
+  armIdle();
+}
+let syncWaiter = null;
+function ensureSync() {
+  if (synced) return Promise.resolve();
+  return new Promise((ok) => {
+    syncWaiter = ok;
+    send(K.SYNC);
+    setTimeout(() => { if (syncWaiter) { syncWaiter = null; ok(); } }, 400); // le piano répond en ~10 ms
+  });
+}
+function armIdle() {
+  clearTimeout(idleTimer);
+  if (synced) idleTimer = setTimeout(release, 20000);
+}
+function release() {
+  if (!out || !synced) return;
+  send(K.ASYNC); setSynced(false); status('Main rendue au piano. Vos réglages restent en place.');
+}
+function setSynced(v) {
+  synced = v;
+  $('lampe').className = 'lampe ' + (v ? 'sync' : out ? 'on' : '');
+  $('rendre').hidden = !v;
+  if (v) status('Piano en mode application : son écran est verrouillé jusqu’à ce que vous lui rendiez la main.');
+}
+function onMessage(ev) {
+  const d = Array.from(ev.data);
+  if (d[0] !== 0xF0) return;
+  log('←', d); tele({ ev: 'midi', dir: 'in', hex: K.hex(d) });
+  const m = K.parseIncoming(d);
+  if (!m) return;
+  if (m.type === 'mode' || m.type === 'sync') { setSynced(true); if (syncWaiter) { const w = syncWaiter; syncWaiter = null; w(); } }
+  if (m.type === 'async') { setSynced(false); clearTimeout(idleTimer); status('Le piano a repris la main (écran touché).'); }
+  if (m.type === 'ack') {
+    let id = m.param;
+    if (m.v1 === 0x55 && m.v2 === 0x07) id = 'Reverb';
+    if (m.v1 === 0x55 && m.v2 === 0x08) id = 'ReverbType';
+    if (m.v1 === 0x55 && m.v2 === 0x03) id = 'ReverbDepth';
+    const a = id && $('ack-' + id);
+    if (a) { a.className = 'ack recu'; void a.offsetWidth; a.classList.add('flash'); a.title = 'Reçu par le piano'; }
+  }
+}
+function markSent(id) { const a = $('ack-' + id); if (a) { a.className = 'ack envoye'; a.title = 'Envoyé, en attente du piano'; } }
+function clearAcks() { document.querySelectorAll('.ack').forEach((a) => { a.className = 'ack'; a.title = ''; }); }
+
+$('connecter').onclick = async () => {
+  if (!navigator.requestMIDIAccess) return status('Web MIDI indisponible : ouvrez cette page dans Chrome.');
+  try {
+    midi = await navigator.requestMIDIAccess({ sysex: true });
+    const pick = () => {
+      const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
+      const isKawai = (p) => /kawai/i.test(p.manufacturer + ' ' + p.name);
+      const i = ins.find(isKawai), o = outs.find(isKawai);
+      for (const x of ins) x.onmidimessage = null;
+      if (i) i.onmidimessage = onMessage;
+      const changedPort = (o || null) !== out;
+      out = o || null;
+      $('connecter').textContent = out ? 'Piano connecté' : 'Connecter le piano';
+      $('connecter').disabled = !!out;
+      if (!changedPort) return; // simple ouverture d'un port déjà choisi
+      setSynced(false);
+      status(out ? `Connecté à ${o.name}. Les changements partent dès que vous touchez un réglage.` : 'Aucun piano Kawai détecté. Vérifiez le câble USB.');
+      tele({ ev: 'ports', found: !!out });
+    };
+    midi.onstatechange = pick; pick();
+  } catch (e) { status('Accès MIDI refusé (' + e.name + '). Autorisez le MIDI et les messages SysEx pour cette page.'); }
+};
+$('rendre').onclick = release;
+
+$('toutEnvoyer').onclick = async () => {
+  if (!out) return status('Connectez d’abord le piano.');
+  try {
+    const msgs = K.presetMessages(currentStatePreset(), { sync: false, release: false });
+    $('toutEnvoyer').disabled = true; clearAcks();
+    await ensureSync();
+    for (const m of msgs) { send(m); await new Promise((r) => setTimeout(r, 60)); }
+    status(`Réglage envoyé : ${msgs.length} messages.`);
+    document.querySelectorAll('.ack').forEach((a) => { if (!a.classList.contains('recu')) a.classList.add('envoye'); });
+  } catch (e) { status(e.message); }
+  finally { $('toutEnvoyer').disabled = false; }
+};
+
+// ---------- Presets ----------
+function defaultsVt() {
+  const d = structuredClone(KAWAI_DEFAULT?.vt || {});
+  for (const p of K.PARAMS) if (!p.system && !(p.id in d)) d[p.id] = p.kind === 'level' ? (p.default ?? p.min) : p.kind === 'temperament' ? { type: 'Equal', key: 'C' } : p.options[0].value;
+  return d;
+}
+function currentStatePreset() {
+  const rendering = K.isRendering(state.sound);
+  const vt = {};
+  for (const p of K.PARAMS) {
+    if (p.system || (p.renderingOnly && !rendering) || (p.renderingHidden && rendering)) continue;
+    vt[p.id] = state.vt[p.id] === 0 && p.min === 0 ? 0 : state.vt[p.id];
+  }
+  const system = Object.keys(state.system).length ? { ...state.system } : undefined;
+  return { format: K.PRESET_FORMAT, name: currentPreset?.name || 'Réglage', sound: state.sound, vt, reverb: { ...state.reverb }, system };
+}
+function loadPreset(p) {
+  currentPreset = p;
+  state.vt = { ...defaultsVt(), ...(p.vt || {}) };
+  if (p.sound) {
+    state.sound = p.sound;
+    const s = K.soundByName(p.sound);
+    state.reverb = { on: true, type: K.REVERB_TYPES[s.reverb.type].value, depth: s.reverb.depth };
+  }
+  if (p.reverb) state.reverb = { ...state.reverb, ...p.reverb };
+  if (p.system) state.system = { ...state.system, ...p.system };
+  $('nomPreset').textContent = p.name + (p.description ? ' : ' + p.description : '');
+  render(); clearAcks(); renderPresets();
+  tele({ ev: 'preset', name: p.name });
+  if ($('direct').checked && out) $('toutEnvoyer').click();
+}
+function markEdited() {
+  if (currentPreset && !$('nomPreset').textContent.endsWith('(modifié)')) $('nomPreset').textContent += ' (modifié)';
+}
+function presetItem(p, i) {
+  const errs = p.error ? [p.error] : K.validatePreset(p);
+  const cur = currentPreset && currentPreset.name === p.name && currentPreset.source === p.source;
+  return `<li><button class="preset${errs.length ? ' err' : ''}" data-i="${i}" aria-current="${cur}"${errs.length ? ' disabled' : ''}>
+    <b>${esc(p.name)}</b><span>${esc(errs.length ? 'Invalide : ' + errs[0] : p.description || (p.sound ? p.sound : ''))}</span></button></li>`;
+}
+function renderPresets() {
+  const mine = presets.map((p, i) => [p, i]).filter(([p]) => p.source !== 'kawai');
+  const kawai = presets.map((p, i) => [p, i]).filter(([p]) => p.source === 'kawai');
+  $('mesPresets').innerHTML = mine.length ? mine.map(([p, i]) => presetItem(p, i)).join('') : '<li class="vide">Aucun preset pour l’instant. Demandez-en un à Claude, ou enregistrez le réglage actuel ci-dessous.</li>';
+  $('presetsKawai').innerHTML = kawai.map(([p, i]) => presetItem(p, i)).join('');
+}
+document.querySelector('.presets').addEventListener('click', (e) => {
+  const b = e.target.closest('.preset'); if (b) loadPreset(presets[+b.dataset.i]);
+});
+let presetsSig = '';
+async function refreshPresets() {
+  try {
+    const list = await fetch('/api/presets').then((r) => r.json());
+    const sig = JSON.stringify(list.map((p) => [p.file, p.mtime]));
+    if (sig === presetsSig) return;
+    const isFirst = !presetsSig; presetsSig = sig; presets = list;
+    KAWAI_DEFAULT = presets.find((p) => p.source === 'kawai');
+    if (isFirst) { state.vt = defaultsVt(); render(); }
+    renderPresets();
+  } catch { /* serveur arrêté : on réessaie au prochain tour */ }
+}
+$('formSauver').onsubmit = async (e) => {
+  e.preventDefault();
+  const p = { ...currentStatePreset(), name: $('sauverNom').value.trim(), description: $('sauverDesc').value.trim() || undefined, author: 'moi' };
+  const r = await fetch('/api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).then((r) => r.json());
+  if (r.error) return status('Enregistrement impossible : ' + r.error);
+  currentPreset = { ...p, source: 'mine' }; $('nomPreset').textContent = p.name + (p.description ? ' : ' + p.description : '');
+  status(`Preset « ${p.name} » enregistré dans presets/${r.file}.`);
+  $('sauverNom').value = ''; $('sauverDesc').value = '';
+  presetsSig = ''; refreshPresets();
+};
+
+// ---------- Divers ----------
+function status(t) { $('statut').textContent = t; tele({ ev: 'status', msg: t }); }
+function log(dir, bytes) {
+  const li = document.createElement('li');
+  li.innerHTML = `${dir} <code>${K.hex(bytes)}</code>`;
+  $('journal').prepend(li);
+  while ($('journal').children.length > 200) $('journal').lastChild.remove();
+}
+
+await refreshPresets();
+if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }
+setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
+tele({ ev: 'page-load', ui: 'reglage' });
+</script>
+</body>
+</html>

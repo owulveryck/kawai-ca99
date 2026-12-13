@@ -1,0 +1,7 @@
+# Application Kawai (APK, interface déchiffrée) : volumineux, code de Kawai, régénérable
+apk/
+# Manuels Kawai : disponibles sur kawai-global.com
+*.pdf
+# Journal des sessions
+lab-events.log
+node_modules/

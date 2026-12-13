@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kawai MIDI Lab</title>
+<meta name="claude:search" content="Outil Web MIDI pour piano numérique Kawai : il se connecte au piano en USB, journalise tous les messages MIDI et SysEx avec mise en évidence des octets qui changent, et permet de rejouer des messages ou des profils de réglages. Interface sombre et verte, façon console de capture MIDI ou sniffer SysEx.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e8f5ee);--mist:light-dark(#eafaf2,#0e2419);--line:light-dark(#d5e9de,#1d3a2b);--acc:#00a862;--hi:light-dark(#d1495b,#ff8a7a);--mute:light-dark(#5b6b63,#8fa89a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",sans-serif;line-height:1.05;margin:0}
+code,.hex,textarea,input.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--mist);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input,textarea{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#fff;padding:22px 0}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:6px 0 0;max-width:70ch;opacity:.92}
+.conn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.conn label{display:flex;flex-direction:column;font-size:13px;gap:2px}
+.conn select{background:#fff;color:#0b0b10;border:0;min-width:200px}
+#status{font-weight:600}
+</style>
+<header>
+ <div class="wrap">
+  <h1>Kawai MIDI Lab</h1>
+  <p>Branchez le piano sur USB to Host, autorisez l'accès MIDI, puis changez un réglage sur l'écran du piano : chaque message apparaît ici, et les octets qui ont changé depuis le SysEx précédent sont surlignés.</p>
+  <div class="conn">
+   <button id="connect" style="background:#fff;color:#0b0b10;font-weight:600">Connecter le piano</button>
+   <label>Entrée<select id="inSel"></select></label>
+   <label>Sortie<select id="outSel"></select></label>
+   <span id="status">Non connecté</span>
+  </div>
+ </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;padding:20px 0 40px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.bar label.ck{display:flex;gap:6px;align-items:center;font-size:14px}
+.bar input[type=checkbox]{min-height:auto;width:20px;height:20px;accent-color:var(--acc)}
+#log{border:1px solid var(--line);border-radius:12px;max-height:70vh;overflow:auto;background:var(--mist)}
+.row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:start}
+.row .t{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row .d{font-weight:600;color:var(--acc)}
+.row .k{font-size:13px;color:var(--mute)}
+.hex{font-size:14px;overflow-wrap:anywhere}
+.hex b{color:var(--hi);font-weight:600;background:light-dark(#fde3e6,#3a1714);border-radius:3px}
+.row.mark{background:var(--acc);color:#fff;grid-template-columns:auto minmax(0,1fr)}
+.row.mark .t{color:#fff}
+.row .act{display:flex;gap:4px}
+.row .act button{min-height:36px;padding:0 10px;font-size:14px}
+.empty{padding:28px;color:var(--mute)}
+aside section{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px}
+aside h2{font-size:20px;margin-bottom:8px}
+aside textarea{width:100%;min-height:80px}
+#profList{list-style:none;margin:8px 0;padding:0;font-size:14px}
+#profList li{display:flex;gap:6px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+#profList code{overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--mute)}
+#copyBox{width:100%;min-height:160px;display:none;margin-top:8px}
+.bar label.sel{display:flex;gap:6px;align-items:center;font-size:14px}
+.bar label.sel select{min-height:36px;padding:4px 8px}
+#decTbl{width:100%;border-collapse:collapse;font-size:13px}
+#decTbl th,#decTbl td{text-align:left;vertical-align:top;padding:4px 4px;border-bottom:1px solid var(--line)}
+#decTbl td code{overflow-wrap:anywhere}
+#decTbl .v{display:block}
+#decTbl .m{color:var(--mute)}
+#decWrap{max-height:50vh;overflow:auto}
+input[type=file]{display:none}
+</style>
+<div class="wrap">
+<main>
+ <div>
+  <h2 style="font-size:28px">Journal</h2>
+  <div class="bar">
+   <input id="markTxt" placeholder="Repère, ex. « Reverb → Hall »" style="flex:1 1 220px">
+   <button id="markBtn" class="go">Poser un repère</button>
+  </div>
+  <div class="bar">
+   <label class="ck"><input type="checkbox" id="fNotes" checked> Masquer les notes</label>
+   <label class="ck"><input type="checkbox" id="fSense" checked> Masquer active sensing / horloge</label>
+   <label class="ck"><input type="checkbox" id="fSysex"> SysEx seulement</label>
+  </div>
+  <div class="bar">
+   <label class="sel">Surligner par rapport au
+    <select id="diffMode">
+     <option value="key">SysEx précédent du même paramètre</option>
+     <option value="len">SysEx précédent de même longueur</option>
+    </select></label>
+   <label class="sel">Clé de paramètre
+    <select id="keyDepth">
+     <option value="1">1er octet de données</option>
+     <option value="2">2 premiers octets</option>
+     <option value="3" selected>3 premiers octets</option>
+    </select></label>
+  </div>
+  <div class="bar">
+   <button id="copyLog">Copier le journal</button>
+   <button id="dlLog">Télécharger (.txt)</button>
+   <button id="impLog">Importer un journal</button><input type="file" id="impLogF" accept=".txt,text/plain">
+   <button id="clearLog">Effacer</button>
+  </div>
+  <textarea id="copyBox" readonly></textarea>
+  <div id="log"><div class="empty">Aucun message pour l'instant. Connectez le piano puis touchez un réglage sur son écran.</div></div>
+ </div>
+
+ <aside>
+  <section>
+   <h2>Décodage</h2>
+   <p class="note">Chaque SysEx Kawai est rangé sous une clé (fonction, groupe, série, puis le ou les premiers octets de données). En face de chaque valeur reçue figure le dernier repère posé avant elle. En-tête relevé dans l'application Kawai : F0 40 7F fn 08 02 v1 v2 v3 données F7 (v1 v2 = paramètre, v3 = partie).</p>
+   <div id="decWrap"><table id="decTbl"><tbody><tr><td class="note">Aucun SysEx pour l'instant.</td></tr></tbody></table></div>
+   <div class="bar">
+    <button id="decCopy">Copier le tableau (Markdown)</button>
+   </div>
+  </section>
+  <section>
+   <h2>Envoyer</h2>
+   <textarea id="sendHex" class="mono" placeholder="F0 40 00 ... F7  ou  C0 05"></textarea>
+   <div class="bar">
+    <button id="sendBtn" class="go">Envoyer</button>
+    <button id="identBtn">Demande d'identité</button>
+   </div>
+   <p class="note">« Demande d'identité » envoie F0 7E 7F 06 01 F7 : si le piano répond, sa réponse donne son identifiant de modèle et sa version de firmware.</p>
+  </section>
+  <section>
+   <h2>Profil</h2>
+   <p class="note">Ajoutez des messages avec le bouton + du journal, puis enregistrez-les sous un nom pour les rejouer d'un coup.</p>
+   <ul id="profList"></ul>
+   <div class="bar">
+    <input id="profName" placeholder="Nom du profil" style="flex:1 1 140px">
+    <button id="profSave">Enregistrer</button>
+   </div>
+   <div class="bar">
+    <select id="profSel" style="flex:1 1 140px"></select>
+    <button id="profLoad">Charger</button>
+    <button id="profDel">Supprimer</button>
+   </div>
+   <div class="bar">
+    <button id="profPlay" class="go">Jouer le profil</button>
+    <label class="ck" style="font-size:14px">délai <input id="profDelay" type="number" value="40" min="0" style="width:80px"> ms</label>
+   </div>
+   <div class="bar">
+    <button id="profExp">Exporter (JSON)</button>
+    <button id="profImp">Importer (JSON)</button><input type="file" id="profImpF" accept=".json,application/json">
+   </div>
+   <p class="note">Le JSON exporté, au format <code>kawai-profiles/1</code>, contient tous les profils enregistrés. Un futur outil en Go pourra le relire tel quel.</p>
+  </section>
+ </aside>
+</main>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let access=null,inp=null,out=null,log=[],cur=[],nextId=1;
+const MAX=2000;
+const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+const parseHex=s=>{const c=s.replace(/0x/gi,'').replace(/[^0-9a-f]/gi,'');const r=[];for(let i=0;i+1<c.length;i+=2)r.push(parseInt(c.slice(i,i+2),16));return r};
+// Quand la page est servie par server.js, chaque événement est aussi envoyé au serveur (POST /log)
+const REMOTE=/^https?:$/.test(location.protocol);
+function tele(o){if(!REMOTE)return;try{fetch('/log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o),keepalive:true}).catch(()=>{})}catch{}}
+window.addEventListener('error',e=>tele({ev:'js-error',msg:e.message,src:e.filename,line:e.lineno}));
+window.addEventListener('unhandledrejection',e=>tele({ev:'js-reject',msg:String(e.reason&&e.reason.message||e.reason)}));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)tele({ev:'click',btn:b.id||b.title||b.textContent.trim()})},true);
+tele({ev:'page-load',ua:navigator.userAgent,webmidi:!!navigator.requestMIDIAccess,secure:window.isSecureContext});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CC={0:'Bank MSB',32:'Bank LSB',1:'Modulation',7:'Volume',10:'Pan',11:'Expression',64:'Sustain',66:'Sostenuto',67:'Soft',91:'Reverb',93:'Chorus',120:'All sound off',121:'Reset ctrl',122:'Local',123:'All notes off'};
+// En-tête supposé (anciens CA) : F0 40 0c ff 04 ss <données…> F7
+function kawai(d){
+ if(d[0]!==0xF0||d[1]!==0x40||d.length<7)return null;
+ const end=d[d.length-1]===0xF7?d.length-1:d.length;
+ return {ch:d[2]===0x7F?'tous':(d[2]&15)+1,fn:d[3],grp:d[4],ser:d[5],data:d.slice(6,end)};
+}
+const depth=()=>+$('keyDepth').value||1;
+// Clé de paramètre + valeur, sans le canal
+function pkey(d){
+ const k=kawai(d),n=depth();
+ if(k)return {key:hex([k.fn,k.grp,k.ser])+' · '+(hex(k.data.slice(0,n))||'—'),val:hex(k.data.slice(n))||'—'};
+ return {key:'autre '+hex(d.slice(1,Math.min(5,d.length-1))),val:hex(d.slice(5,-1))||'—'};
+}
+function describe(d){
+ const s=d[0];
+ if(s===0xF0){
+  const k=kawai(d);
+  if(k)return {k:'sysex',l:'Kawai · canal '+k.ch+' · fn '+hex([k.fn])+' · grp '+hex([k.grp])+(k.grp===8&&k.ser===2?' (appli)':'')+' · série '+hex([k.ser])+' · données '+(hex(k.data)||'—')+' · '+d.length+' o'};
+  if(d[1]===0x7E&&d[3]===0x06&&d[4]===0x02&&d.length>=15)return {k:'sysex',l:'Réponse d\'identité · fabricant '+hex([d[5]])+(d[5]===0x40?' (Kawai)':'')+' · famille '+hex(d.slice(6,8))+' · modèle '+hex(d.slice(8,10))+' · version '+hex(d.slice(10,14))};
+  const m=d[1]===0x40?'Kawai':d[1]===0x7E?'Universel non temps réel':d[1]===0x7F?'Universel temps réel':'fab. '+hex([d[1]]);return {k:'sysex',l:'SysEx '+m+' · '+d.length+' o'}}
+ if(s===0xFE)return {k:'sense',l:'Active sensing'};
+ if(s===0xF8||s===0xFA||s===0xFB||s===0xFC)return {k:'sense',l:'Horloge / transport'};
+ const t=s>>4,ch=(s&15)+1;
+ if(t===9&&d[2]>0)return {k:'note',l:'Note on ch'+ch+' '+d[1]+' v'+d[2]};
+ if(t===8||t===9)return {k:'note',l:'Note off ch'+ch+' '+d[1]};
+ if(t===0xB)return {k:'cc',l:'CC ch'+ch+' '+d[1]+(CC[d[1]]?' '+CC[d[1]]:'')+' = '+d[2]};
+ if(t===0xC)return {k:'pc',l:'Program change ch'+ch+' → '+d[1]+' (#'+(d[1]+1)+')'};
+ if(t===0xE)return {k:'cc',l:'Pitch bend ch'+ch};
+ if(t===0xA||t===0xD)return {k:'cc',l:'Aftertouch ch'+ch};
+ return {k:'other',l:'Autre'};
+}
+function ts(){const n=new Date();return n.toLocaleTimeString('fr-FR')+'.'+String(n.getMilliseconds()).padStart(3,'0')}
+// Derniers SysEx vus par longueur et par clé de paramètre, pour le surlignage
+let byLen=new Map(),byKey=new Map(),curMark=null;
+const mkDiff=(a,p)=>p?a.map((b,i)=>b!==p[i]):null;
+function diffs(e){
+ const lk=e.data[1]+'/'+e.data.length,pk=pkey(e.data).key+'/'+e.data.length;
+ e.diffLen=mkDiff(e.data,byLen.get(lk));e.diffKey=mkDiff(e.data,byKey.get(pk));
+ byLen.set(lk,e.data);byKey.set(pk,e.data);
+}
+function recompute(){byLen=new Map();byKey=new Map();for(const e of log)if(e.kind==='sysex')diffs(e)}
+function add(dir,data,t){
+ const arr=Array.from(data),info=describe(arr);
+ const e={id:nextId++,t:t||ts(),dir,data:arr,kind:info.k,label:info.l,mark:curMark};
+ if(info.k==='sysex')diffs(e);
+ if(info.k!=='sense')tele({ev:'midi',dir,hex:hex(arr),label:info.l});
+ log.push(e);
+ if(log.length>MAX)log.shift();
+ schedule();
+}
+function addMark(txt,t){curMark=txt||'Repère';tele({ev:'mark',label:curMark});log.push({id:nextId++,t:t||ts(),kind:'mark',label:curMark});schedule()}
+let pend=false;function schedule(){if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;render();renderDec()})}}
+// Tableau de décodage : clé -> valeurs observées -> repères associés
+function decTable(){
+ const m=new Map();
+ for(const e of log){
+  if(e.kind!=='sysex'||e.dir!=='in'||(e.data[1]===0x7E&&e.data[3]===0x06))continue;
+  const {key,val}=pkey(e.data);
+  if(!m.has(key))m.set(key,{n:0,vals:new Map()});
+  const r=m.get(key);r.n++;
+  if(!r.vals.has(val))r.vals.set(val,new Set());
+  if(e.mark)r.vals.get(val).add(e.mark);
+ }
+ return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1);
+}
+function renderDec(){
+ const rows=decTable();
+ $('decTbl').innerHTML=rows.length
+  ?'<thead><tr><th>Clé</th><th>n</th><th>Valeurs ← repère</th></tr></thead><tbody>'+rows.map(([k,r])=>'<tr><td><code>'+esc(k)+'</code></td><td>'+r.n+'</td><td>'+[...r.vals.entries()].map(([v,ms])=>'<span class="v"><code>'+esc(v)+'</code> <span class="m">'+(ms.size?'← '+esc([...ms].join(' / ')):'')+'</span></span>').join('')+'</td></tr>').join('')+'</tbody>'
+  :'<tbody><tr><td class="note">Aucun SysEx reçu pour l\'instant.</td></tr></tbody>';
+}
+function decMarkdown(){
+ return '| Clé (fn grp série · param) | n | Valeur | Repères |\n|---|---|---|---|\n'+decTable().flatMap(([k,r])=>[...r.vals.entries()].map(([v,ms])=>'| `'+k+'` | '+r.n+' | `'+v+'` | '+[...ms].join(' / ')+' |')).join('\n');
+}
+function visible(e){
+ if(e.kind==='mark')return true;
+ if($('fSysex').checked)return e.kind==='sysex';
+ if($('fNotes').checked&&e.kind==='note')return false;
+ if($('fSense').checked&&e.kind==='sense')return false;
+ return true;
+}
+function hexHtml(e){const df=$('diffMode').value==='len'?e.diffLen:e.diffKey;return e.data.map((b,i)=>{const h=b.toString(16).padStart(2,'0').toUpperCase();return df&&df[i]?'<b>'+h+'</b>':h}).join(' ')}
+function render(){
+ const rows=log.filter(visible).slice(-500).reverse();
+ if(!rows.length){$('log').innerHTML='<div class="empty">Aucun message affiché.</div>';return}
+ $('log').innerHTML=rows.map(e=>e.kind==='mark'
+  ?'<div class="row mark"><span class="t">'+e.t+'</span><strong>'+esc(e.label)+'</strong></div>'
+  :'<div class="row"><span class="t">'+e.t+'</span><span class="d" title="'+(e.dir==='in'?'reçu':'envoyé')+'">'+(e.dir==='in'?'←':'→')+'</span><div><div class="k">'+esc(e.label)+'</div><div class="hex">'+hexHtml(e)+'</div></div><div class="act"><button data-r="'+e.id+'" title="Rejouer">▶</button><button data-a="'+e.id+'" title="Ajouter au profil">+</button></div></div>').join('');
+}
+$('log').addEventListener('click',ev=>{
+ const b=ev.target.closest('button');if(!b)return;
+ const e=log.find(x=>x.id==(b.dataset.r||b.dataset.a));if(!e)return;
+ if(b.dataset.r)send(e.data);else{cur.push(hex(e.data));renderProf()}
+});
+function setStatus(t){$('status').textContent=t;tele({ev:'status',msg:t})}
+function fill(){
+ const ins=[...access.inputs.values()],outs=[...access.outputs.values()];
+ const desc=p=>({id:p.id,name:p.name,manufacturer:p.manufacturer,state:p.state,connection:p.connection});
+ tele({ev:'ports',sysexEnabled:access.sysexEnabled,inputs:ins.map(desc),outputs:outs.map(desc)});
+ const pick=l=>(l.find(p=>/kawai|ca9|ca7|digital piano/i.test(p.name+' '+p.manufacturer))||l[0]);
+ const opt=(l,sel)=>l.map(p=>'<option value="'+esc(p.id)+'"'+(sel&&p.id===sel.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')||'<option value="">Aucun</option>';
+ const pi=inp&&access.inputs.get(inp.id)?inp:pick(ins),po=out&&access.outputs.get(out.id)?out:pick(outs);
+ $('inSel').innerHTML=opt(ins,pi);$('outSel').innerHTML=opt(outs,po);
+ useIn(pi);out=po||null;
+ setStatus(pi||po?'Connecté : '+((pi||po).name):'Aucun périphérique MIDI détecté');
+}
+let senseN=0;
+function useIn(p){if(inp&&inp!==p)inp.onmidimessage=null;inp=p||null;tele({ev:'use-input',name:inp&&inp.name});if(inp)inp.onmidimessage=m=>{if(m.data[0]===0xFE&&++senseN%100===1)tele({ev:'active-sensing',count:senseN});add('in',m.data)}}
+$('inSel').onchange=()=>{useIn(access.inputs.get($('inSel').value))};
+$('outSel').onchange=()=>{out=access.outputs.get($('outSel').value)||null;tele({ev:'use-output',name:out&&out.name})};
+$('connect').onclick=async()=>{
+ if(!navigator.requestMIDIAccess){setStatus('Web MIDI indisponible ici : ouvrez le fichier dans Chrome.');return}
+ tele({ev:'midi-request'});
+ try{access=await navigator.requestMIDIAccess({sysex:true});tele({ev:'midi-granted'});access.onstatechange=fill;fill()}
+ catch(err){setStatus('Accès MIDI refusé ('+err.name+'). Ouvrez le fichier .html dans Chrome et autorisez le MIDI.')}
+};
+function send(bytes){
+ if(!out){setStatus('Pas de sortie MIDI sélectionnée');return}
+ try{out.send(bytes);add('out',bytes)}catch(err){setStatus('Envoi refusé : '+err.message)}
+}
+$('sendBtn').onclick=()=>{
+ const raw=$('sendHex').value.split(/\n+/).map(parseHex).filter(a=>a.length);
+ raw.forEach(send);
+};
+$('identBtn').onclick=()=>send([0xF0,0x7E,0x7F,0x06,0x01,0xF7]);
+$('markBtn').onclick=()=>{addMark($('markTxt').value.trim());$('markTxt').value='';$('markTxt').focus()};
+$('markTxt').addEventListener('keydown',e=>{if(e.key==='Enter')$('markBtn').click()});
+['fNotes','fSense','fSysex','diffMode'].forEach(id=>$(id).onchange=render);
+$('keyDepth').onchange=()=>{recompute();render();renderDec()};
+$('decCopy').onclick=async()=>{
+ const t=decMarkdown();
+ try{await navigator.clipboard.writeText(t);setStatus('Tableau copié')}
+ catch{const b=$('copyBox');b.style.display='block';b.value=t;b.select()}
+};
+// Relit un journal exporté par cet outil (format de logText)
+$('impLog').onclick=()=>$('impLogF').click();
+$('impLogF').onchange=async ev=>{
+ const f=ev.target.files[0];if(!f)return;
+ const txt=await f.text();ev.target.value='';
+ log=[];curMark=null;recompute();let n=0;
+ for(const line of txt.split(/\r?\n/)){
+  let m=line.match(/^### (\S+) (.*)$/);
+  if(m){addMark(m[2],m[1]);continue}
+  m=line.match(/^(\S+) (IN |OUT) ([0-9A-Fa-f ]+?)\s*(#.*)?$/);
+  if(m){const d=parseHex(m[3]);if(d.length){add(m[2].trim()==='IN'?'in':'out',d,m[1]);n++}}
+ }
+ setStatus('Journal importé : '+n+' messages');
+};
+function logText(){return log.map(e=>e.kind==='mark'?'### '+e.t+' '+e.label:e.t+' '+(e.dir==='in'?'IN ':'OUT')+' '+hex(e.data)+'  # '+e.label).join('\n')}
+$('copyLog').onclick=async()=>{
+ const t=logText();
+ try{await navigator.clipboard.writeText(t);setStatus('Journal copié ('+log.length+' lignes)')}
+ catch{const b=$('copyBox');b.style.display='block';b.value=t;b.select()}
+};
+$('dlLog').onclick=()=>{
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([logText()],{type:'text/plain'}));a.download='kawai-midi-log.txt';a.click()}
+ catch{$('copyLog').click()}
+};
+$('clearLog').onclick=()=>{log=[];curMark=null;recompute();render();renderDec()};
+const KEY='kawaiMidiLab.profiles';
+const loadP=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return {}}};
+const saveP=p=>{try{localStorage.setItem(KEY,JSON.stringify(p))}catch{setStatus('Stockage local indisponible')}};
+function renderProf(){
+ $('profList').innerHTML=cur.length?cur.map((h,i)=>'<li><code>'+esc(h)+'</code><button data-x="'+i+'" style="min-height:32px;padding:0 8px">×</button></li>').join(''):'<li class="note">Profil vide</li>';
+ const p=loadP();$('profSel').innerHTML=Object.keys(p).map(n=>'<option>'+esc(n)+'</option>').join('')||'<option value="">Aucun profil</option>';
+}
+$('profList').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur.splice(+b.dataset.x,1);renderProf()}});
+$('profSave').onclick=()=>{const n=$('profName').value.trim();if(!n||!cur.length)return;const p=loadP();p[n]=cur.slice();saveP(p);renderProf();$('profSel').value=n};
+$('profLoad').onclick=()=>{const n=$('profSel').value,p=loadP()[n];if(p){cur=p.slice();$('profName').value=n;renderProf();$('profSel').value=n;setStatus('Profil chargé : « '+n+' » ('+cur.length+' messages), prêt à jouer')}};
+$('profDel').onclick=()=>{const p=loadP();delete p[$('profSel').value];saveP(p);renderProf()};
+$('profPlay').onclick=async()=>{if(!out){setStatus('Piano non connecté : cliquez d\'abord sur « Connecter le piano »');return}if(!cur.length){setStatus('Aucun profil chargé : choisissez-en un puis « Charger »');return}const d=Math.max(0,+$('profDelay').value||0);for(const h of cur){send(parseHex(h));await new Promise(r=>setTimeout(r,d))}setStatus('Profil joué : '+cur.length+' messages envoyés')};
+$('profExp').onclick=()=>{
+ const j=JSON.stringify({format:'kawai-profiles/1',profiles:loadP()},null,2);
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='kawai-profiles.json';a.click()}
+ catch{const b=$('copyBox');b.style.display='block';b.value=j;b.select()}
+};
+$('profImp').onclick=()=>$('profImpF').click();
+$('profImpF').onchange=async ev=>{
+ const f=ev.target.files[0];if(!f)return;ev.target.value='';
+ try{
+  const j=JSON.parse(await f.text());
+  if(j.format!=='kawai-profiles/1'||typeof j.profiles!=='object')throw new Error('format inconnu');
+  const p=loadP();let n=0;
+  for(const [k,v] of Object.entries(j.profiles))if(Array.isArray(v)){p[k]=v.map(String);n++}
+  saveP(p);renderProf();const first=Object.keys(j.profiles)[0];if(first){$('profSel').value=first;$('profLoad').click()}setStatus(n+' profil(s) importé(s) · chargé : « '+first+' » ('+cur.length+' messages)');
+ }catch(err){setStatus('Import impossible : '+err.message)}
+};
+renderProf();
+}
+</script>
+</body>
+</html>
