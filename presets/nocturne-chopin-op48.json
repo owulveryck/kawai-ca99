@@ -1,0 +1,20 @@
+{
+  "format": "kawai-ca99-preset/1",
+  "name": "Nocturne op. 48 n°1",
+  "description": "Pour le nocturne en do mineur de Chopin : un sotto voce intime au début, et assez de réserve pour les octaves fortissimo du doppio movimento.",
+  "author": "claude",
+  "sound": "SK-EX Rendering",
+  "vt": {
+    "RenderingCharacter": "Romantic",
+    "ResonanceDepth": 7,
+    "TouchCurve": "Normal",
+    "Voicing": "Dynamic",
+    "TopboardSimulation": "Open2",
+    "DecayTime": 7,
+    "DCAReleaseTime": 6,
+    "FallbackNoise": 3,
+    "HalfPedalAdjust": 4,
+    "SoftPedalDepth": 6
+  },
+  "reverb": { "on": true, "type": "Concert Hall", "depth": 36 }
+}
