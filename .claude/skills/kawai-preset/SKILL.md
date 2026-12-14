@@ -44,7 +44,7 @@ Puis expliquer l'utilisation sur le site, en peu de mots :
 1. Ouvrir https://owulveryck.github.io/kawai-ca99/ dans Chrome ou Edge (Web MIDI ne marche pas dans Firefox ni Safari), le piano relié à l'ordinateur en USB.
 2. Cliquer sur « Connecter le piano » et autoriser l'accès MIDI et SysEx que le navigateur demande.
 3. Dans « Partager » > « Importer » : coller l'adresse du gist, ou choisir le fichier avec « Ouvrir un fichier… ». Avec un gist, le lien direct `https://owulveryck.github.io/kawai-ca99/?preset=<adresse du gist>` fait la même chose en un clic.
-4. Le preset s'affiche. Importé depuis « Importer », il part au piano si « Envoyer chaque changement » est coché ; ouvert par le lien direct, ou si la case est décochée, cliquer sur « Appliquer au piano ».
+4. Le preset s'affiche. Importé depuis « Importer », il part au piano si « Réglage en direct » est activé ; ouvert par le lien direct, ou si « Réglage en direct » est désactivé, cliquer sur « Appliquer au piano ».
 5. « Enregistrer le preset » le garde dans le navigateur, sous « Mes presets ».
 
 Pour modifier un preset existant, le lire, changer seulement ce qui est demandé, garder le nom de fichier et revalider.

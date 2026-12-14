@@ -304,7 +304,7 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
         <p id="descPreset"></p>
       </div>
       <div class="actions">
-        <label class="interrupteur" title="Chaque réglage touché part aussitôt au piano"><input type="checkbox" role="switch" id="direct" checked><span class="piste" aria-hidden="true"></span>Envoyer chaque changement</label>
+        <label class="interrupteur" title="Activé, chaque réglage touché part aussitôt au piano"><input type="checkbox" role="switch" id="direct" checked><span class="piste" aria-hidden="true"></span>Réglage en direct</label>
         <button class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Charger depuis le piano</button>
         <button class="btn feutre" id="toutEnvoyer" title="Envoie au piano tous les réglages affichés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Appliquer au piano</button>
       </div>
@@ -522,43 +522,93 @@ const PLANCHES = {
   },
   pedales() {
     const h = vt('HalfPedalAdjust'), s = vt('SoftPedalDepth');
-    const m = 40 + ((h - 1) / 9) * 220, dec = ((s - 1) / 9) * 14;
-    const cordes = [0, 1, 2].map((k) => `<line x1="${250 + k * 14}" y1="108" x2="${250 + k * 14}" y2="190" class="encre"/>`).join('');
-    return svg(200, `<text x="20" y="22" class="tf">Pédale forte</text>
-      <rect x="40" y="40" width="220" height="14" rx="7" fill="var(--epicea)"/><rect x="${m}" y="40" width="${260 - m}" height="14" rx="7" fill="var(--laiton)"/>
-      <line x1="${m}" y1="32" x2="${m}" y2="62" class="vif"/>
-      <text x="40" y="78" class="t">pédale levée</text><text x="260" y="78" text-anchor="end" class="t">enfoncée</text>
-      <text x="${m}" y="28" text-anchor="middle" class="t">elle agit ici</text>
-      <text x="20" y="112" class="tf">Pédale douce</text>
-      ${cordes}<rect x="${242 + dec}" y="140" width="44" height="18" rx="7" fill="var(--feutre)"/>
-      <text x="20" y="150" class="t">le marteau se décale :</text><text x="20" y="166" class="t">${s <= 3 ? 'il frappe encore les trois cordes' : s <= 7 ? 'il frappe moins fort deux cordes' : 'il ne frappe presque plus qu’une corde'}</text>`,
-      'Point d’action de la pédale forte et décalage du marteau avec la pédale douce');
+    // Pédale forte, vue de profil : un levier en laiton qui pivote dans la lyre.
+    const px = 58, py = 78, R = 150, REPOS = -9, FOND = 15;
+    const frac = 0.12 + ((h - 1) / 9) * 0.76, aAct = REPOS + (FOND - REPOS) * frac;
+    const pt = (deg, r) => [px + r * Math.cos(deg * Math.PI / 180), py + r * Math.sin(deg * Math.PI / 180)];
+    const arc = (a1, a2, r) => { const [x1, y1] = pt(a1, r), [x2, y2] = pt(a2, r); return `M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`; };
+    const levier = `M${px},${py - 4} L${px + 95},${py - 5} Q${px + 125},${py - 7} ${px + R - 8},${py - 12} Q${px + R + 6},${py - 13} ${px + R + 4},${py - 4} Q${px + R + 2},${py + 5} ${px + R - 14},${py + 5} L${px + 95},${py + 5} L${px},${py + 5} Z`;
+    const pedale = (deg, attrs) => `<path d="${levier}" transform="rotate(${deg.toFixed(2)} ${px} ${py})" ${attrs}/>`;
+    const ra = R + 22, [mx, my] = pt(aAct, ra), [lx, ly] = pt(REPOS, ra), [fx, fy] = pt(FOND, ra);
+    // Pédale douce, vue de dessus : le marteau glisse et quitte une corde.
+    const dec = ((s - 1) / 9) * 16, hx = 218, lm = 36;
+    const frappees = [0, 1, 2].filter((k) => hx + 6 + k * 14 >= hx + 2 + dec && hx + 6 + k * 14 <= hx + 2 + dec + lm).length;
+    const cordes = [0, 1, 2].map((k) => `<line x1="${hx + 6 + k * 14}" y1="176" x2="${hx + 6 + k * 14}" y2="252" stroke="var(--gris)" stroke-width="1.6"/>`).join('');
+    return svg(262, `<defs><linearGradient id="laiton-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D2B46A"/><stop offset=".55" stop-color="#9C7A35"/><stop offset="1" stop-color="#6E5524"/></linearGradient></defs>
+      <text x="16" y="20" class="tf">Pédale forte</text>
+      <rect x="14" y="${py - 46}" width="${px - 4}" height="78" rx="8" fill="var(--ebene)"/>
+      <rect x="22" y="${py - 38}" width="${px - 20}" height="5" rx="2" fill="#3A404A"/>
+      <path d="${arc(REPOS, aAct, ra)}" fill="none" stroke="var(--epicea)" stroke-width="7" stroke-linecap="round"/>
+      <path d="${arc(aAct, FOND, ra)}" fill="none" stroke="var(--laiton)" stroke-width="7" stroke-linecap="round"/>
+      ${pedale(FOND, 'fill="none" stroke="var(--gris)" stroke-width="1" stroke-dasharray="3 4" opacity=".6"')}
+      ${pedale(aAct, 'fill="none" stroke="var(--feutre)" stroke-width="1.6" stroke-dasharray="5 4"')}
+      ${pedale(REPOS, 'fill="url(#laiton-g)" stroke="#6E5524" stroke-width="1"')}
+      <circle cx="${px}" cy="${py}" r="5" fill="var(--papier)" stroke="var(--ebene)" stroke-width="2"/>
+      <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="6" fill="var(--feutre)" stroke="#fff" stroke-width="2"/>
+      <text x="${(lx + 12).toFixed(1)}" y="${(ly + 4).toFixed(1)}" class="t">levée</text>
+      <text x="${(fx + 12).toFixed(1)}" y="${(fy + 4).toFixed(1)}" class="t">enfoncée</text>
+      <circle cx="20" cy="142" r="5" fill="var(--feutre)"/>
+      <text x="32" y="146" class="tf" style="fill:var(--feutre)">les étouffoirs se lèvent à ${Math.round(frac * 100)} % de la course</text>
+      <line x1="10" y1="160" x2="${W - 10}" y2="160" class="fin" opacity=".4"/>
+      <text x="16" y="176" class="tf">Pédale douce</text>
+      <text x="16" y="200" class="t">Le marteau glisse de côté</text>
+      <text x="16" y="218" class="t">et frappe ${frappees === 3 ? 'encore les trois cordes :' : 'deux cordes sur trois :'}</text>
+      <text x="16" y="236" class="t">${frappees === 3 ? 'le son change à peine.' : s <= 6 ? 'le son s’adoucit.' : 'le son s’adoucit et se voile.'}</text>
+      ${cordes}
+      <rect x="${(hx + 16 + dec).toFixed(1)}" y="227" width="8" height="26" rx="2" fill="#B89B63"/>
+      ${dec > 0.5 ? `<rect x="${hx + 2}" y="205" width="${lm}" height="22" rx="9" fill="none" stroke="var(--gris)" stroke-width="1.2" stroke-dasharray="4 4"/>` : ''}
+      <rect x="${(hx + 2 + dec).toFixed(1)}" y="205" width="${lm}" height="22" rx="9" fill="var(--feutre)" fill-opacity=".92"/>
+      ${dec > 1 ? `<path d="M${hx + 20},190 h${dec.toFixed(1)}" class="vif" style="stroke-width:2"/><path d="M${(hx + 20 + dec - 4).toFixed(1)},186 l4,4 -4,4" class="vif" style="stroke-width:2"/>` : ''}`,
+      `Pédale forte : elle agit à ${Math.round(frac * 100)} % de sa course. Pédale douce : décalage du marteau ${s}`);
   },
   couvercle() {
     const top = vt('TopboardSimulation'), voi = vt('Voicing');
-    const ang = { Open3: 34, Open2: 20, Open1: 9, Closed2: 0, Closed1: 0 }[top] * Math.PI / 180;
-    const hx = 40, hy = 96, L = 230;
-    const ex = hx + L * Math.cos(ang), ey = hy - L * Math.sin(ang);
-    const lid = top === 'Closed2'
-      ? `<path d="M${hx},${hy} L${hx + 185},${hy} L${hx + 205},${hy - 22}" class="encre" style="stroke-width:4"/>`
-      : `<path d="M${hx},${hy} L${ex.toFixed(1)},${ey.toFixed(1)}" class="encre" style="stroke-width:4"/>`;
-    const bequille = ang > 0 ? `<line x1="${hx + 150}" y1="${hy}" x2="${(hx + 150 * Math.cos(ang) + 1).toFixed(1)}" y2="${(hy - 150 * Math.sin(ang)).toFixed(1)}" class="fin"/>` : '';
-    const ondes = { Open3: 4, Open2: 3, Open1: 2, Closed2: 1, Closed1: 0 }[top];
-    const ond = Array.from({ length: ondes }, (_, k) => `<path d="M${200 + k * 16},${hy - 14 - k * 10} q14,-10 28,0" class="pointille"/>`).join('');
+    // Piano à queue de profil : queue à gauche, clavier à droite.
+    const y0 = 108, xT = 36, xF = 206, xK = 244;
+    const H = { Open3: 90, Open2: 60, Open1: 30, Closed2: 0, Closed1: 0 }[top];
+    const hauteur = (x) => y0 - H * (0.2 + 0.8 * (x - xT) / (xF - xT));
+    let couvercle = '';
+    if (H) {
+      const sx = 150, sy = hauteur(sx - 8) + 3;
+      couvercle = `<line x1="${sx}" y1="${y0}" x2="${sx - 8}" y2="${sy.toFixed(1)}" stroke="var(--ebene)" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M${xF},${y0} L${xT + 8},${y0} Q${xT - 2},${y0} ${xT},${(hauteur(xT) + 4).toFixed(1)} L${xF - 6},${hauteur(xF).toFixed(1)} Q${xF + 2},${hauteur(xF).toFixed(1)} ${xF},${(hauteur(xF) + 7).toFixed(1)} Z" fill="url(#couv-g)" stroke="var(--ebene)" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M${xT + 4},${(hauteur(xT) + 3).toFixed(1)} L${xF - 6},${(hauteur(xF) + 1).toFixed(1)}" stroke="#5A616B" stroke-width="1"/>`;
+    } else if (top === 'Closed2') {
+      couvercle = `<rect x="${xT - 6}" y="${y0 - 5}" width="${xF - xT + 6}" height="5" rx="2" fill="#2C3138"/>
+        <rect x="${xF - 30}" y="${y0 - 10}" width="30" height="5" rx="2" fill="#3A404A"/>`;
+    } else {
+      couvercle = `<rect x="${xT - 6}" y="${y0 - 5}" width="${xK - xT + 4}" height="5" rx="2" fill="#2C3138"/>`;
+    }
+    const n = { Open3: 4, Open2: 3, Open1: 2, Closed2: 2, Closed1: 0 }[top];
+    const cx = top === 'Closed2' ? xF + 12 : xF - 24, cy = top === 'Closed2' ? y0 - 2 : y0 - H * 0.55;
+    const ondes = Array.from({ length: n }, (_, k) => {
+      const r = (top === 'Closed2' ? 12 : 16) + k * (top === 'Closed2' ? 11 : 15), a1 = (top === 'Closed2' ? -150 : -70) * Math.PI / 180, a2 = (top === 'Closed2' ? -40 : 10) * Math.PI / 180;
+      return `<path d="M${(cx + r * Math.cos(a1)).toFixed(1)},${(cy + r * Math.sin(a1)).toFixed(1)} A${r},${r} 0 0 1 ${(cx + r * Math.cos(a2)).toFixed(1)},${(cy + r * Math.sin(a2)).toFixed(1)}" class="pointille" style="opacity:${(1 - k / (n + 1)).toFixed(2)}"/>`;
+    }).join('');
+    const touches = Array.from({ length: 6 }, (_, k) => `<line x1="${xK + 5 + k * 4.2}" y1="${y0 + 8}" x2="${xK + 5 + k * 4.2}" y2="${y0 + 18}" stroke="var(--trait)"/>`).join('');
     const pos = { Mellow2: .06, Mellow1: .25, Normal: .5, Dynamic: .5, Bright1: .75, Bright2: .94 }[voi];
-    const bx = 40, bw = 240, mx = bx + pos * bw;
+    const bx = 40, bw = 240, by = 214, mxv = bx + pos * bw;
     const marque = voi === 'Dynamic'
-      ? `<path d="M${bx + .2 * bw},172 L${bx + .82 * bw},172" class="vif"/><path d="M${bx + .82 * bw - 6},166 l6,6 -6,6" class="vif"/><text x="${bx + .51 * bw}" y="162" text-anchor="middle" class="t">de doux à brillant selon la force</text>`
-      : `<circle cx="${mx}" cy="172" r="8" fill="var(--papier)" stroke="var(--feutre)" stroke-width="3"/>`;
-    return svg(200, `<defs><linearGradient id="feutre-g"><stop offset="0" stop-color="var(--epicea)"/><stop offset="1" stop-color="var(--ebene)"/></linearGradient></defs>
-      ${ond}${lid}${bequille}
-      <path d="M${hx - 6},${hy} h250 v18 h-250 z" class="encre" style="fill:var(--fiche)"/>
-      <path d="M${hx + 8},${hy + 18} v34 M${hx + 230},${hy + 18} v34" class="encre"/>
-      <text x="${hx + 222}" y="${hy + 34}" text-anchor="end" class="t">clavier</text>
-      <rect x="${bx}" y="168" width="${bw}" height="8" rx="4" fill="url(#feutre-g)" opacity=".55"/>
+      ? `<path d="M${bx + .2 * bw},${by} L${bx + .82 * bw},${by}" class="vif"/><path d="M${bx + .82 * bw - 6},${by - 6} l6,6 -6,6" class="vif"/><text x="${bx + .51 * bw}" y="${by - 10}" text-anchor="middle" class="t">de doux à brillant selon la force</text>`
+      : `<circle cx="${mxv}" cy="${by}" r="8" fill="var(--papier)" stroke="var(--feutre)" stroke-width="3"/>`;
+    return svg(246, `<defs>
+        <linearGradient id="couv-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A515C"/><stop offset=".6" stop-color="#2A2F36"/><stop offset="1" stop-color="#1A1D22"/></linearGradient>
+        <linearGradient id="feutre-g"><stop offset="0" stop-color="var(--epicea)"/><stop offset="1" stop-color="var(--ebene)"/></linearGradient></defs>
+      ${ondes}
+      ${couvercle}
+      <path d="M${xK},${y0} H${xT + 10} Q${xT - 10},${y0} ${xT - 10},${y0 + 11} Q${xT - 10},${y0 + 22} ${xT + 10},${y0 + 22} H${xK} Z" fill="var(--ebene)"/>
+      <rect x="${xK - 4}" y="${y0 - 8}" width="7" height="30" rx="2" fill="var(--ebene)"/>
+      <rect x="${xK}" y="${y0 + 8}" width="28" height="10" rx="1.5" fill="#fff" stroke="var(--ebene)"/>${touches}
+      <rect x="${xK + 1}" y="${y0 + 18}" width="27" height="5" rx="1.5" fill="var(--ebene)"/>
+      <line x1="${xK - 10}" y1="${y0 - 2}" x2="${xK - 2}" y2="${y0 - 24}" stroke="var(--ebene)" stroke-width="3" stroke-linecap="round"/>
+      ${[xT + 16, 188, xK + 14].map((x) => `<rect x="${x - 4}" y="${y0 + 22}" width="8" height="${x === xK + 14 ? 52 : 56}" rx="2" fill="var(--ebene)"/><circle cx="${x}" cy="${y0 + 80}" r="3.5" fill="#5A616B"/>`).join('')}
+      <path d="M${xK - 26},${y0 + 22} q-4,22 2,38 h14 q6,-16 2,-38 z" fill="var(--ebene)"/>
+      ${[-6, 0, 6].map((d) => `<rect x="${xK - 21 + d}" y="${y0 + 60}" width="4" height="8" rx="1.5" fill="var(--laiton)"/>`).join('')}
+      <line x1="10" y1="${y0 + 84}" x2="${W - 10}" y2="${y0 + 84}" class="fin" opacity=".5"/>
+      <rect x="${bx}" y="${by - 4}" width="${bw}" height="8" rx="4" fill="url(#feutre-g)" opacity=".55"/>
       ${marque}
-      <text x="${bx}" y="194" class="t">marteaux doux</text><text x="${bx + bw}" y="194" text-anchor="end" class="t">durs, brillants</text>`,
-      'Ouverture du couvercle et dureté des marteaux');
+      <text x="${bx}" y="${by + 26}" class="t">marteaux doux</text><text x="${bx + bw}" y="${by + 26}" text-anchor="end" class="t">durs, brillants</text>`,
+      `Couvercle : ${valeurLabel(K.paramById('TopboardSimulation'), top)} ; harmonisation : ${valeurLabel(K.paramById('Voicing'), voi)}`);
   },
   enveloppe() {
     const d = vt('DecayTime'), r = vt('DCAReleaseTime');
@@ -623,8 +673,8 @@ const PLANCHES = {
 const LEGENDES = {
   salle: () => state.reverb.on ? 'Plus la salle est grande et la profondeur forte, plus le son s’y prolonge.' : 'Réverbération désactivée : le son du piano seul, sans salle.',
   courbe: () => 'En rouge, le volume obtenu selon la force de frappe ; en pointillé, la courbe Normal. La zone beige ne produit aucun son (toucher minimum).',
-  pedales: () => 'Le point d’action de la pédale forte se déplace avec le réglage de demi-pédale.',
-  couvercle: () => 'Plus le couvercle est ouvert, plus le son se projette. Des marteaux durs donnent un son plus brillant.',
+  pedales: () => 'En haut, la course de la pédale forte : sur la partie beige elle n’agit pas encore ; au repère rouge, les étouffoirs quittent les cordes. En bas, le marteau vu de dessus quand la pédale douce est enfoncée ; en pointillé, sa place au repos.',
+  couvercle: () => ({ Open3: 'Couvercle sur la grande béquille : le son se projette au maximum, comme en concert.', Open2: 'Couvercle sur la petite béquille : un son projeté mais moins éclatant.', Open1: 'Couvercle à peine levé : un son plus rond, pour une pièce.', Closed2: 'Couvercle fermé, devant replié : le son sort près du clavier, plus intime.', Closed1: 'Couvercle fermé : le son le plus sombre et feutré.' }[vt('TopboardSimulation')]) + ' Des marteaux durs rendent le son plus brillant.',
   enveloppe: () => 'En rouge, l’extinction d’une note tenue puis relâchée ; en pointillé, le réglage d’usine.',
   registres: () => vt('KeyVolume') === 'Normal' ? 'Tout le clavier au même volume.' : 'Les zones en beige sonnent un peu moins fort.',
   resonances: () => 'Valeurs actuelles ; le trait pointillé marque le réglage d’usine.',
