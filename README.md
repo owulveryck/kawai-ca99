@@ -16,7 +16,7 @@ node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
 
 `node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
 
-Lien de partage : `https://<utilisateur>.github.io/<dépôt>/?preset=<adresse d'un gist>` ouvre la page avec ce preset chargé. Un gist peut contenir plusieurs presets (un par fichier `.json`, ou un fichier qui contient une liste) : la page les propose au choix, et `…#file-<nom>-json` désigne directement l'un d'eux. Il n'est envoyé au piano qu'avec « Envoyer tout le réglage ».
+Lien de partage : `https://<utilisateur>.github.io/<dépôt>/?preset=<adresse d'un gist>` ouvre la page avec ce preset chargé. Un gist peut contenir plusieurs presets (un par fichier `.json`, ou un fichier qui contient une liste) : la page les propose au choix, et `…#file-<nom>-json` désigne directement l'un d'eux. Il n'est envoyé au piano qu'avec « Appliquer au piano ».
 
 Web MIDI exige Chrome (ou Edge) et une page en HTTPS, ce que GitHub Pages fournit. Le navigateur demande l'autorisation MIDI et SysEx à la première connexion.
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Favicon du réglage CA99 : un coin de clavier, avec la bande de feutre rouge qui borde les touches. -->
+  <rect width="32" height="32" rx="7" fill="#20242A"/>
+  <rect x="4" y="5.5" width="24" height="3.4" rx="1" fill="#A8243A"/>
+  <rect x="4" y="10" width="7.4" height="17" rx="1.3" fill="#F6F8F9"/>
+  <rect x="12.3" y="10" width="7.4" height="17" rx="1.3" fill="#F6F8F9"/>
+  <rect x="20.6" y="10" width="7.4" height="17" rx="1.3" fill="#F6F8F9"/>
+  <rect x="9.3" y="10" width="5.1" height="10" rx="1" fill="#20242A"/>
+  <rect x="17.6" y="10" width="5.1" height="10" rx="1" fill="#20242A"/>
+</svg>

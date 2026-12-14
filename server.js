@@ -13,10 +13,12 @@ const PORT = +process.env.PORT || 8000;
 const DIR = __dirname;
 const PRESETS = path.join(DIR, 'presets');
 const LOG = path.join(DIR, 'lab-events.log');
-const TYPES = { '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const STATIC = {
   '/': 'web/index.html',
   '/kawai-ca99.js': 'web/kawai-ca99.js',
+  '/favicon.svg': 'web/favicon.svg',
+  '/apple-touch-icon.png': 'web/apple-touch-icon.png',
   '/lab': 'kawai-midi-lab.html',
   '/data/touch-curves.json': 'data/touch-curves.json',
 };

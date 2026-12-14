@@ -43,6 +43,7 @@ fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'web/kawai-ca99.js'), path.join(OUT, 'kawai-ca99.js'));
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
 fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });
+for (const f of ['favicon.svg', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
 
 const mine = fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => {
   const p = JSON.parse(r('presets/' + f));
