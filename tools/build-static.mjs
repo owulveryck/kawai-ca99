@@ -1,12 +1,14 @@
 // Construit la version statique de l'interface (pour GitHub Pages) dans dist/ :
 //   index.html (marqué <meta name="kawai-statique">), kawai-ca99.js, data/touch-curves.json,
-//   presets.json = presets/*.json + presets d'usine Kawai.
+//   presets.json = presets/*.json + presets d'usine Kawai,
+//   kawai-preset-skill.zip = le skill Claude kawai-preset, autonome (avec scripts/kawai-ca99.js).
 // Sans serveur, les presets enregistrés depuis la page vont dans le stockage local du navigateur.
 // Usage : node tools/build-static.mjs [dossier de sortie]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validatePreset } from '../web/kawai-ca99.js';
+import zlib from 'node:zlib';
+import { validatePreset, FACTORY_VT } from '../web/kawai-ca99.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'dist'));
@@ -31,5 +33,49 @@ const mine = fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith
 const kawai = JSON.parse(r('data/kawai-vt-presets.json'));
 fs.writeFileSync(path.join(OUT, 'presets.json'), JSON.stringify([...mine, ...kawai]));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
+
+// Le réglage d'usine du module doit être celui des presets Kawai.
+const usine = kawai.find((p) => p.source === 'kawai')?.vt || {};
+for (const [k, v] of Object.entries(usine)) {
+  if (JSON.stringify(v) !== JSON.stringify(FACTORY_VT[k])) throw new Error(`FACTORY_VT.${k} diffère de data/kawai-vt-presets.json`);
+}
+
+// Skill téléchargeable : dossier kawai-preset/ zippé.
+const SKILL = '.claude/skills/kawai-preset';
+const skillFiles = [
+  ['kawai-preset/SKILL.md', r(SKILL + '/SKILL.md')],
+  ['kawai-preset/reference.md', r(SKILL + '/reference.md')],
+  ['kawai-preset/scripts/preset.mjs', r(SKILL + '/scripts/preset.mjs')],
+  ['kawai-preset/scripts/kawai-ca99.js', r('web/kawai-ca99.js')],
+  ['kawai-preset/LICENSE', r('LICENSE')],
+];
+fs.writeFileSync(path.join(OUT, 'kawai-preset-skill.zip'), zip(skillFiles));
+
+// Zip minimal (deflate), sans dépendance. Date fixe : le zip ne change que si son contenu change.
+function zip(files) {
+  const local = [], central = [];
+  let offset = 0;
+  const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1;
+  for (const [name, text] of files) {
+    const data = Buffer.from(text), packed = zlib.deflateRawSync(data), nameBuf = Buffer.from(name);
+    const crc = zlib.crc32(data);
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0x0800, 6); head.writeUInt16LE(8, 8);
+    head.writeUInt16LE(DOS_TIME, 10); head.writeUInt16LE(DOS_DATE, 12); head.writeUInt32LE(crc, 14);
+    head.writeUInt32LE(packed.length, 18); head.writeUInt32LE(data.length, 22); head.writeUInt16LE(nameBuf.length, 26);
+    local.push(head, nameBuf, packed);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10);
+    c.writeUInt16LE(DOS_TIME, 12); c.writeUInt16LE(DOS_DATE, 14); c.writeUInt32LE(crc, 16);
+    c.writeUInt32LE(packed.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(nameBuf.length, 28);
+    c.writeUInt32LE(offset, 42);
+    central.push(c, nameBuf);
+    offset += head.length + nameBuf.length + packed.length;
+  }
+  const cd = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, cd, end]);
+}
 
 console.log(`Version statique dans ${path.relative(process.cwd(), OUT) || '.'} : ${mine.length} presets + ${kawai.length} presets Kawai.`);

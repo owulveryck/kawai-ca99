@@ -1,6 +1,6 @@
 # Référence musicale : CA99
 
-Sources : le manuel du CA99 (chapitre Virtual Technician) et les presets d'usine de l'application Kawai. Pour les noms exacts et les plages, `node tools/preset.mjs params` fait foi.
+Sources : le manuel du CA99 (chapitre Virtual Technician) et les presets d'usine de l'application Kawai. Pour les noms exacts et les plages, la commande `params` de `scripts/preset.mjs` fait foi.
 
 ## Sons de piano
 

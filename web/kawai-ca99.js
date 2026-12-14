@@ -93,7 +93,7 @@ export const PARAMS = [
     ...level(1, 10, lin1to10), default: 5,
     help: 'Moment où la pédale forte commence à agir : 1 très tôt, 7 très tard. 8 à 10 servent à utiliser la pédale comme contrôleur MIDI.' },
   { id: 'SoftPedalDepth', label: 'Effet de la pédale douce', group: 'pedales', v1: 0x50, v2: 0x12,
-    ...level(1, 10, lin1to10), default: 3,
+    ...level(1, 10, lin1to10), default: 5,
     help: 'Intensité de l’una corda : 1 effet léger, 10 effet marqué.' },
   { id: 'RenderingCharacter', label: 'Caractère du rendu', group: 'rendering', v1: 0x50, v2: 0x26, renderingOnly: true,
     ...enumOf([['Classic', 0x00, 'Classique'], ['Classic2', 0x0A, 'Classique 2'], ['Romantic', 0x01, 'Romantique'], ['Full', 0x02, 'Ample'],
@@ -131,6 +131,31 @@ export const PARAMS = [
     ...enumOf([['Normal', 0x01, 'Normal'], ['High', 0x02, 'Élevé']]),
     help: 'Élevé pour les casques à forte impédance. Normal protège l’audition.' },
 ];
+
+// Réglage d'usine du Virtual Technician (preset Kawai « Default » ; identique à data/kawai-vt-presets.json).
+export const FACTORY_VT = {
+  TouchCurve: 'Normal', MinimumTouch: 1, Voicing: 'Normal', TopboardSimulation: 'Open3', DecayTime: 5, DCAReleaseTime: 5,
+  StretchTuning: 'Normal', Temperament: { type: 'Equal', key: 'C' }, KeyVolume: 'Normal',
+  DamperResonance: 5, StringResonance: 5, UndampedStringResonance: 5, CabinetResonance: 1,
+  DamperNoise: 5, KeyOffEffect: 5, FallbackNoise: 5, KeyAttackNoise: 5, HammerDelay: 0,
+  HalfPedalAdjust: 5, SoftPedalDepth: 5, RenderingCharacter: 'Classic', ResonanceDepth: 5,
+};
+
+// Preset complet : tous les paramètres qui s'appliquent au son choisi, les absents à leur valeur d'usine.
+export function completePreset(preset) {
+  const rendering = isRendering(preset.sound);
+  const vt = {};
+  for (const p of PARAMS) {
+    if (p.system || (p.renderingOnly && !rendering) || (p.renderingHidden && rendering)) continue;
+    vt[p.id] = preset.vt?.[p.id] ?? structuredClone(FACTORY_VT[p.id]);
+  }
+  const out = { ...preset, vt };
+  if (!out.reverb && preset.sound) {
+    const s = soundByName(preset.sound);
+    if (s) out.reverb = { on: true, type: REVERB_TYPES[s.reverb.type].value, depth: s.reverb.depth };
+  }
+  return out;
+}
 
 export const GROUPS = [
   { id: 'toucher', label: 'Toucher' },

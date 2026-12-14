@@ -9,8 +9,8 @@ node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
 - `/` : interface de réglage. `/lab` : journal MIDI brut (Kawai MIDI Lab).
 - `presets/` : presets au format `kawai-ca99-preset/1`, relus toutes les 3 s par l'interface.
 - Partage : « Exporter le réglage actuel » télécharge le réglage en JSON et le copie dans le presse-papiers. « Importer » accepte l'adresse d'un gist (`https://gist.github.com/…`), d'un fichier JSON en ligne, du JSON collé ou un fichier local.
-- `node tools/preset.mjs params | validate <f> | sysex <f>` : liste, vérification et SysEx d'un preset.
-- `.claude/skills/kawai-preset/` : skill Claude Code pour créer des presets à partir d'une description.
+- `node tools/preset.mjs params | complete <f> | validate <f> | sysex <f>` : liste des paramètres, preset complété avec les valeurs d'usine, vérification, SysEx. C'est un raccourci vers `.claude/skills/kawai-preset/scripts/preset.mjs`.
+- `.claude/skills/kawai-preset/` : skill Claude pour créer des presets à partir d'une description. Le site le propose en téléchargement (`kawai-preset-skill.zip`, construit par `tools/build-static.mjs`, autonome : il contient l'outil et le module d'encodage). Sur claude.ai, l'importer dans les paramètres, rubrique Skills ; pour Claude Code, le décompresser dans `~/.claude/skills/`.
 
 ## Version statique (GitHub Pages)
 
