@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { validatePreset, FACTORY_VT } from '../web/kawai-ca99.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,9 +18,28 @@ const r = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
 
-const html = r('web/index.html');
-if (!html.includes('<meta charset="utf-8">')) throw new Error('web/index.html : balise meta charset introuvable');
-fs.writeFileSync(path.join(OUT, 'index.html'), html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="kawai-statique" content="1">'));
+// GitHub Pages laisse les navigateurs garder chaque fichier 10 minutes en cache : sans empreinte,
+// une nouvelle page peut tourner avec l'ancien module. Chaque fichier chargé par la page porte donc
+// l'empreinte de son contenu (?v=…), et la page elle-même, qui les cite, change avec eux.
+const empreinte = (...fichiers) => crypto.createHash('sha256').update(fichiers.map((f) => fs.readFileSync(path.join(ROOT, f))).join('\0')).digest('hex').slice(0, 10);
+const v = {
+  module: empreinte('web/kawai-ca99.js'),
+  courbes: empreinte('data/touch-curves.json'),
+  presets: empreinte('data/kawai-vt-presets.json', ...fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => 'presets/' + f)),
+  polices: empreinte('web/fonts/fonts.css'),
+};
+let html = r('web/index.html');
+for (const [avant, apres] of [
+  ['<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="kawai-statique" content="1">'],
+  ["from './kawai-ca99.js'", `from './kawai-ca99.js?v=${v.module}'`],
+  ["fetch('data/touch-curves.json')", `fetch('data/touch-curves.json?v=${v.courbes}')`],
+  ["fetch('presets.json')", `fetch('presets.json?v=${v.presets}')`],
+  ['href="fonts/fonts.css"', `href="fonts/fonts.css?v=${v.polices}"`],
+]) {
+  if (html.split(avant).length !== 2) throw new Error(`web/index.html : « ${avant} » doit apparaître exactement une fois`);
+  html = html.replace(avant, apres);
+}
+fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'web/kawai-ca99.js'), path.join(OUT, 'kawai-ca99.js'));
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
 fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });
