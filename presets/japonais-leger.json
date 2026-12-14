@@ -6,10 +6,32 @@
   "sound": "SK-EX Concert",
   "vt": {
     "TouchCurve": "Light2",
+    "MinimumTouch": 1,
     "Voicing": "Mellow1",
     "TopboardSimulation": "Open2",
+    "DecayTime": 5,
+    "DCAReleaseTime": 5,
+    "StretchTuning": "Normal",
+    "Temperament": {
+      "type": "Equal",
+      "key": "C"
+    },
+    "KeyVolume": "High & Low Damping",
+    "DamperResonance": 5,
+    "StringResonance": 5,
     "UndampedStringResonance": 3,
-    "KeyVolume": "High & Low Damping"
+    "CabinetResonance": 1,
+    "DamperNoise": 5,
+    "KeyOffEffect": 5,
+    "FallbackNoise": 5,
+    "KeyAttackNoise": 5,
+    "HammerDelay": 0,
+    "HalfPedalAdjust": 5,
+    "SoftPedalDepth": 5
   },
-  "reverb": { "on": true, "type": "Concert Hall", "depth": 45 }
+  "reverb": {
+    "on": true,
+    "type": "Concert Hall",
+    "depth": 45
+  }
 }

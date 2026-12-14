@@ -5,16 +5,31 @@
   "author": "claude",
   "sound": "SK-EX Rendering",
   "vt": {
-    "RenderingCharacter": "Romantic",
-    "ResonanceDepth": 7,
     "TouchCurve": "Normal",
+    "MinimumTouch": 1,
     "Voicing": "Dynamic",
     "TopboardSimulation": "Open2",
     "DecayTime": 7,
     "DCAReleaseTime": 6,
+    "StretchTuning": "Normal",
+    "Temperament": {
+      "type": "Equal",
+      "key": "C"
+    },
+    "KeyVolume": "Normal",
+    "DamperNoise": 5,
+    "KeyOffEffect": 5,
     "FallbackNoise": 3,
+    "KeyAttackNoise": 5,
+    "HammerDelay": 0,
     "HalfPedalAdjust": 4,
-    "SoftPedalDepth": 6
+    "SoftPedalDepth": 6,
+    "RenderingCharacter": "Romantic",
+    "ResonanceDepth": 7
   },
-  "reverb": { "on": true, "type": "Concert Hall", "depth": 36 }
+  "reverb": {
+    "on": true,
+    "type": "Concert Hall",
+    "depth": 36
+  }
 }

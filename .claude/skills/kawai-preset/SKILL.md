@@ -39,7 +39,7 @@ Pour modifier un preset existant, le lire, changer seulement ce qui est demandé
 ```
 
 - Les valeurs sont celles qu'affiche l'écran du piano : niveaux de 0 (Off) à 10, Minimum Touch de 1 à 20, et les noms anglais des options (`Light2`, `Mellow1`, `Open3`…).
-- `sound`, `vt` et `reverb` sont facultatifs. **Tout paramètre absent de `vt` reprend sa valeur d'usine Kawai** quand le preset est envoyé. N'écrire que ce qui diffère utilement de l'usine, pour que le preset reste lisible.
+- **Un preset est complet** : `sound`, `reverb` et, dans `vt`, tous les paramètres qui s'appliquent au son choisi, dans l'ordre de `node tools/preset.mjs params`. Ceux qu'on ne change pas gardent leur valeur d'usine (preset « Réglage d'usine » de `data/kawai-vt-presets.json`). Le fichier se suffit ainsi à lui-même quand on le partage (gist, export) ou qu'on l'envoie avec `tools/preset.mjs sysex`. Dans la réponse, citer seulement les valeurs qui s'écartent de l'usine.
 - Avec `"sound": "SK-EX Rendering"`, les résonances (DamperResonance, StringResonance, UndampedStringResonance, CabinetResonance) n'existent pas. On utilise à la place `RenderingCharacter` et `ResonanceDepth`, qui n'existent que sur ce son. Le validateur le signale.
 - Sans `reverb`, le preset garde la réverbération par défaut du son choisi.
 - `system` (facultatif) regroupe les réglages du piano entier : WallEQ, ToneControl, Brilliance, EqualizeMasterVolume, SpeakerVolume, SHSMode, PhonesType, PhonesVolume. Contrairement à `vt`, **un réglage absent de `system` n'est pas modifié**. Ne les mettre que si la demande porte sur la pièce, le volume ou le casque (« pour jouer au casque la nuit », « le piano est contre un mur en placo »). Exemple : `"system": { "SHSMode": "Normal", "EqualizeMasterVolume": "Type 3" }`.
