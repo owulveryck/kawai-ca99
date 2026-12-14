@@ -8,8 +8,17 @@ node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
 
 - `/` : interface de réglage. `/lab` : journal MIDI brut (Kawai MIDI Lab).
 - `presets/` : presets au format `kawai-ca99-preset/1`, relus toutes les 3 s par l'interface.
+- Partage : « Exporter le réglage actuel » télécharge le réglage en JSON et le copie dans le presse-papiers. « Importer » accepte l'adresse d'un gist (`https://gist.github.com/…`), d'un fichier JSON en ligne, du JSON collé ou un fichier local.
 - `node tools/preset.mjs params | validate <f> | sysex <f>` : liste, vérification et SysEx d'un preset.
 - `.claude/skills/kawai-preset/` : skill Claude Code pour créer des presets à partir d'une description.
+
+## Version statique (GitHub Pages)
+
+`node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
+
+Lien de partage : `https://<utilisateur>.github.io/<dépôt>/?preset=<adresse d'un gist>` ouvre la page avec ce preset chargé. Il n'est envoyé au piano qu'avec « Envoyer tout le réglage ».
+
+Web MIDI exige Chrome (ou Edge) et une page en HTTPS, ce que GitHub Pages fournit. Le navigateur demande l'autorisation MIDI et SysEx à la première connexion.
 
 ## Protocole (relevé dans l'application PianoRemote 1.1.12, vérifié sur le piano)
 

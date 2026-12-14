@@ -61,7 +61,11 @@ button,select,input{font:inherit;color:inherit}
 .preset.err span{color:var(--feutre)}
 .vide{font:italic 15px/1.45 var(--texte);color:var(--gris);padding:4px 12px}
 .sauver{margin-top:22px;padding-top:16px;border-top:1px solid var(--trait);display:grid;gap:8px}
-.sauver input{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--trait);background:var(--papier)}
+.sauver input,.sauver textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--trait);background:var(--papier)}
+.sauver textarea{resize:vertical;font:13px/1.4 ui-monospace,monospace}
+.sauver .aide{font:400 14px/1.4 var(--texte);color:var(--gris);margin:0}
+.sauver .ligne{display:flex;flex-wrap:wrap;gap:8px}
+.sauver .ligne .btn{flex:1}
 
 /* Éditeur */
 .editeur{padding:20px clamp(16px,3vw,40px) 64px;max-width:1100px}
@@ -147,6 +151,19 @@ select.ctrl{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid v
       <input id="sauverDesc" placeholder="Description (facultatif)" aria-label="Description du preset">
       <button class="btn" type="submit">Enregistrer le preset</button>
     </form>
+    <div class="sauver" id="partage">
+      <h3 style="margin:0">Partager</h3>
+      <p class="aide">L’export copie le réglage actuel en JSON et le télécharge : collez-le dans un gist sur gist.github.com pour le partager.</p>
+      <button class="btn" type="button" id="exporter">Exporter le réglage actuel</button>
+      <form id="formImporter" style="display:grid;gap:8px">
+        <textarea id="importSource" rows="3" placeholder="Adresse d’un gist ou d’un fichier JSON, ou le JSON lui-même" aria-label="Adresse ou contenu du preset à importer" required></textarea>
+        <div class="ligne">
+          <button class="btn" type="submit">Importer</button>
+          <button class="btn" type="button" id="importFichierBtn">Ouvrir un fichier…</button>
+        </div>
+        <input type="file" id="importFichier" accept=".json,application/json" hidden>
+      </form>
+    </div>
   </aside>
 
   <main class="editeur">
@@ -165,19 +182,23 @@ select.ctrl{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid v
 </div>
 
 <script>
-// Remonte les erreurs JavaScript dans lab-events.log pour le diagnostic.
+// Remonte les erreurs JavaScript dans lab-events.log pour le diagnostic (seulement avec node server.js).
+// La version statique (tools/build-static.mjs) porte <meta name="kawai-statique"> et n'a pas de serveur.
+if (!document.querySelector('meta[name=kawai-statique]')) {
 addEventListener('error', (e) => fetch('/log', { method: 'POST', body: JSON.stringify({ app: 'reglage', ev: 'js-error', msg: e.message, line: e.lineno }) }));
 addEventListener('unhandledrejection', (e) => fetch('/log', { method: 'POST', body: JSON.stringify({ app: 'reglage', ev: 'js-reject', msg: String(e.reason && e.reason.message || e.reason) }) }));
+}
 </script>
 <script type="module">
 import * as K from './kawai-ca99.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const tele = (o) => fetch('/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'reglage', ...o }), keepalive: true }).catch(() => {});
+const STATIQUE = !!document.querySelector('meta[name=kawai-statique]');
+const tele = (o) => STATIQUE ? undefined : fetch('log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'reglage', ...o }), keepalive: true }).catch(() => {});
 
 // ---------- État ----------
-const CURVES = await fetch('/data/touch-curves.json').then((r) => r.json());
+const CURVES = await fetch('data/touch-curves.json').then((r) => r.json());
 let presets = [];
 let KAWAI_DEFAULT = null;
 const state = { sound: 'SK-EX Concert', vt: {}, system: {}, reverb: { on: true, type: 'Small Hall', depth: 38 } };
@@ -461,7 +482,7 @@ function currentStatePreset() {
   const system = Object.keys(state.system).length ? { ...state.system } : undefined;
   return { format: K.PRESET_FORMAT, name: currentPreset?.name || 'Réglage', sound: state.sound, vt, reverb: { ...state.reverb }, system };
 }
-function loadPreset(p) {
+function loadPreset(p, { envoyer = true } = {}) {
   currentPreset = p;
   state.vt = { ...defaultsVt(), ...(p.vt || {}) };
   if (p.sound) {
@@ -474,7 +495,7 @@ function loadPreset(p) {
   $('nomPreset').textContent = p.name + (p.description ? ' : ' + p.description : '');
   render(); clearAcks(); renderPresets();
   tele({ ev: 'preset', name: p.name });
-  if ($('direct').checked) $('toutEnvoyer').click();
+  if (envoyer && $('direct').checked) $('toutEnvoyer').click();
 }
 function markEdited() {
   if (currentPreset && !$('nomPreset').textContent.endsWith('(modifié)')) $('nomPreset').textContent += ' (modifié)';
@@ -494,10 +515,15 @@ function renderPresets() {
 document.querySelector('.presets').addEventListener('click', (e) => {
   const b = e.target.closest('.preset'); if (b) loadPreset(presets[+b.dataset.i]);
 });
+// Version statique : les presets enregistrés vivent dans le stockage local du navigateur.
+const LOCAL_KEY = 'kawai-ca99-presets';
+function localPresets() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } }
 let presetsSig = '';
 async function refreshPresets() {
   try {
-    const list = await fetch('/api/presets').then((r) => r.json());
+    const list = STATIQUE
+      ? [...localPresets(), ...(await fetch('presets.json').then((r) => r.json()))]
+      : await fetch('api/presets').then((r) => r.json());
     const sig = JSON.stringify(list.map((p) => [p.file, p.mtime]));
     if (sig === presetsSig) return;
     const isFirst = !presetsSig; presetsSig = sig; presets = list;
@@ -509,12 +535,81 @@ async function refreshPresets() {
 $('formSauver').onsubmit = async (e) => {
   e.preventDefault();
   const p = { ...currentStatePreset(), name: $('sauverNom').value.trim(), description: $('sauverDesc').value.trim() || undefined, author: 'moi' };
-  const r = await fetch('/api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).then((r) => r.json());
-  if (r.error) return status('Enregistrement impossible : ' + r.error);
-  currentPreset = { ...p, source: 'mine' }; $('nomPreset').textContent = p.name + (p.description ? ' : ' + p.description : '');
-  status(`Preset « ${p.name} » enregistré dans presets/${r.file}.`);
+  if (STATIQUE) {
+    const list = localPresets().filter((x) => x.name !== p.name);
+    const saved = { ...JSON.parse(JSON.stringify(p)), source: 'local', file: 'local:' + p.name, mtime: Date.now() };
+    localStorage.setItem(LOCAL_KEY, JSON.stringify([saved, ...list]));
+    currentPreset = saved;
+    status(`Preset « ${p.name} » enregistré dans ce navigateur. Exportez-le pour le garder ailleurs ou le partager.`);
+  } else {
+    const r = await fetch('api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).then((r) => r.json());
+    if (r.error) return status('Enregistrement impossible : ' + r.error);
+    currentPreset = { ...p, source: 'mine' };
+    status(`Preset « ${p.name} » enregistré dans presets/${r.file}.`);
+  }
+  $('nomPreset').textContent = p.name + (p.description ? ' : ' + p.description : '');
   $('sauverNom').value = ''; $('sauverDesc').value = '';
   presetsSig = ''; refreshPresets();
+};
+
+// ---------- Export / import ----------
+const slugify = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'reglage';
+$('exporter').onclick = async () => {
+  const p = currentStatePreset();
+  if (currentPreset?.description) p.description = currentPreset.description;
+  const json = JSON.stringify(p, null, 2) + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = slugify(p.name) + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  let copied = false;
+  try { await navigator.clipboard.writeText(json); copied = true; } catch { /* presse-papiers refusé : le fichier suffit */ }
+  status(`Réglage exporté dans ${a.download}${copied ? ' et copié dans le presse-papiers' : ''}.`);
+};
+
+// Adresse -> URL à lire : gist (via l'API GitHub), fichier brut, ou fichier d'un dépôt GitHub.
+async function fetchPresetText(url) {
+  const u = new URL(url);
+  const gist = u.hostname === 'gist.github.com' && u.pathname.match(/^\/(?:[^/]+\/)?([0-9a-f]{20,})/i);
+  if (gist) {
+    const r = await fetch('https://api.github.com/gists/' + gist[1]);
+    if (!r.ok) throw new Error(r.status === 404 ? 'gist introuvable (est-il bien public ou « secret » avec ce lien ?)' : 'GitHub a répondu ' + r.status);
+    const files = Object.values((await r.json()).files || {});
+    const f = files.find((f) => /\.json$/i.test(f.filename)) || files[0];
+    if (!f) throw new Error('ce gist ne contient aucun fichier');
+    return f.truncated ? (await fetch(f.raw_url)).text() : f.content;
+  }
+  if (u.hostname === 'github.com' && u.pathname.includes('/blob/')) {
+    u.hostname = 'raw.githubusercontent.com'; u.pathname = u.pathname.replace('/blob/', '/');
+  }
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('le serveur a répondu ' + r.status);
+  return r.text();
+}
+function importPreset(text, origin, { envoyer = true } = {}) {
+  let p;
+  try { p = JSON.parse(text); } catch (e) { throw new Error('ce n’est pas du JSON valide (' + e.message + ')'); }
+  const { file, mtime, source, ...clean } = p || {};
+  const errs = K.validatePreset(clean);
+  if (errs.length) throw new Error(errs.join(' ; '));
+  loadPreset({ ...clean, source: 'import' }, { envoyer });
+  $('sauverNom').value = clean.name; $('sauverDesc').value = clean.description || '';
+  status(`Preset « ${clean.name} » importé depuis ${origin}.${envoyer ? '' : ' Cliquez sur « Envoyer tout le réglage » pour l’appliquer au piano.'} « Enregistrer le preset » le garde dans vos presets.`);
+}
+$('formImporter').onsubmit = async (e) => {
+  e.preventDefault();
+  const src = $('importSource').value.trim();
+  try {
+    if (/^https?:\/\//i.test(src)) importPreset(await fetchPresetText(src), new URL(src).hostname);
+    else importPreset(src, 'le texte collé');
+    $('importSource').value = '';
+  } catch (err) { status('Import impossible : ' + err.message); }
+};
+$('importFichierBtn').onclick = () => $('importFichier').click();
+$('importFichier').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { importPreset(await f.text(), f.name); } catch (err) { status('Import impossible : ' + err.message); }
+  e.target.value = '';
 };
 
 // ---------- Divers ----------
@@ -528,7 +623,11 @@ function log(dir, bytes) {
 
 await refreshPresets();
 if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }
-setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
+if (!STATIQUE) setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
+else $('mesPresets').previousElementSibling.textContent = 'Mes presets (dans ce navigateur)';
+// Lien de partage : ?preset=<adresse d'un gist ou d'un JSON>. Le preset s'affiche ; il ne part au piano qu'avec « Envoyer tout le réglage ».
+const lien = new URLSearchParams(location.search).get('preset');
+if (lien) fetchPresetText(lien).then((t) => importPreset(t, new URL(lien).hostname, { envoyer: false })).catch((err) => status('Import du lien impossible : ' + err.message));
 tele({ ev: 'page-load', ui: 'reglage' });
 // Déjà autorisé dans Chrome : on se connecte sans attendre de clic.
 navigator.permissions?.query({ name: 'midi', sysex: true }).then((r) => { if (r.state === 'granted') connect(); }).catch(() => {});

@@ -5,3 +5,5 @@ apk/
 # Journal des sessions
 lab-events.log
 node_modules/
+# Version statique (node tools/build-static.mjs)
+dist/
