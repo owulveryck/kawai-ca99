@@ -1,11 +1,15 @@
 {
   "format": "kawai-ca99-preset/1",
   "name": "Japonais léger",
-  "description": "Le Shigeru Kawai de concert avec un toucher léger et une grande salle.",
+  "description": "Le Shigeru Kawai de concert avec un toucher léger et une grande salle, des aigus adoucis et des graves moins appuyés.",
   "author": "claude",
   "sound": "SK-EX Concert",
   "vt": {
-    "TouchCurve": "Light2"
+    "TouchCurve": "Light2",
+    "Voicing": "Mellow1",
+    "TopboardSimulation": "Open2",
+    "UndampedStringResonance": 3,
+    "KeyVolume": "High & Low Damping"
   },
   "reverb": { "on": true, "type": "Concert Hall", "depth": 45 }
 }
