@@ -153,7 +153,7 @@ select.ctrl{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid v
     </form>
     <div class="sauver" id="partage">
       <h3 style="margin:0">Partager</h3>
-      <p class="aide">L’export copie le réglage actuel en JSON et le télécharge : collez-le dans un gist sur gist.github.com pour le partager.</p>
+      <p class="aide">Un gist peut contenir plusieurs presets, un par fichier .json : à l’import, on choisit dans la liste. L’export copie le réglage actuel en JSON et le télécharge : collez-le dans un gist sur gist.github.com pour le partager.</p>
       <button class="btn" type="button" id="exporter">Exporter le réglage actuel</button>
       <form id="formImporter" style="display:grid;gap:8px">
         <textarea id="importSource" rows="3" placeholder="Adresse d’un gist ou d’un fichier JSON, ou le JSON lui-même" aria-label="Adresse ou contenu du preset à importer" required></textarea>
@@ -163,6 +163,7 @@ select.ctrl{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid v
         </div>
         <input type="file" id="importFichier" accept=".json,application/json" hidden>
       </form>
+      <ul id="choixImport" aria-label="Presets trouvés à l’adresse importée" hidden></ul>
     </div>
   </aside>
 
@@ -567,48 +568,80 @@ $('exporter').onclick = async () => {
   status(`Réglage exporté dans ${a.download}${copied ? ' et copié dans le presse-papiers' : ''}.`);
 };
 
-// Adresse -> URL à lire : gist (via l'API GitHub), fichier brut, ou fichier d'un dépôt GitHub.
-async function fetchPresetText(url) {
+// Adresse -> fichiers à lire : gist (via l'API GitHub), fichier brut, ou fichier d'un dépôt GitHub.
+// Un gist peut contenir plusieurs presets ; un lien « …#file-nom-json » désigne l'un d'eux.
+async function fetchPresetFiles(url) {
   const u = new URL(url);
   const gist = u.hostname === 'gist.github.com' && u.pathname.match(/^\/(?:[^/]+\/)?([0-9a-f]{20,})/i);
   if (gist) {
     const r = await fetch('https://api.github.com/gists/' + gist[1]);
     if (!r.ok) throw new Error(r.status === 404 ? 'gist introuvable (est-il bien public ou « secret » avec ce lien ?)' : 'GitHub a répondu ' + r.status);
-    const files = Object.values((await r.json()).files || {});
-    const f = files.find((f) => /\.json$/i.test(f.filename)) || files[0];
-    if (!f) throw new Error('ce gist ne contient aucun fichier');
-    return f.truncated ? (await fetch(f.raw_url)).text() : f.content;
+    let files = Object.values((await r.json()).files || {});
+    const json = files.filter((f) => /\.json$/i.test(f.filename));
+    if (json.length) files = json;
+    const ancre = u.hash.slice(1).toLowerCase();
+    const vise = ancre && files.find((f) => 'file-' + f.filename.toLowerCase().replace(/[^a-z0-9]+/g, '-') === ancre);
+    if (vise) files = [vise];
+    if (!files.length) throw new Error('ce gist ne contient aucun fichier');
+    return Promise.all(files.map(async (f) => ({ text: f.truncated ? await (await fetch(f.raw_url)).text() : f.content, origin: f.filename })));
   }
   if (u.hostname === 'github.com' && u.pathname.includes('/blob/')) {
     u.hostname = 'raw.githubusercontent.com'; u.pathname = u.pathname.replace('/blob/', '/');
   }
   const r = await fetch(u);
   if (!r.ok) throw new Error('le serveur a répondu ' + r.status);
-  return r.text();
+  return [{ text: await r.text(), origin: u.hostname }];
 }
-function importPreset(text, origin, { envoyer = true } = {}) {
-  let p;
-  try { p = JSON.parse(text); } catch (e) { throw new Error('ce n’est pas du JSON valide (' + e.message + ')'); }
-  const { file, mtime, source, ...clean } = p || {};
-  const errs = K.validatePreset(clean);
-  if (errs.length) throw new Error(errs.join(' ; '));
-  loadPreset({ ...clean, source: 'import' }, { envoyer });
-  $('sauverNom').value = clean.name; $('sauverDesc').value = clean.description || '';
-  status(`Preset « ${clean.name} » importé depuis ${origin}.${envoyer ? '' : ' Cliquez sur « Envoyer tout le réglage » pour l’appliquer au piano.'} « Enregistrer le preset » le garde dans vos presets.`);
+// Fichiers -> presets valides. Un fichier peut contenir un preset ou une liste de presets.
+function presetsFrom(files) {
+  const ok = [], ko = [];
+  for (const { text, origin } of files) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { ko.push(`${origin} : JSON invalide (${e.message})`); continue; }
+    for (const p of Array.isArray(data) ? data : [data]) {
+      const { file, mtime, source, ...clean } = p || {};
+      const errs = K.validatePreset(clean);
+      if (errs.length) ko.push(`${origin}${clean.name ? ' (' + clean.name + ')' : ''} : ${errs[0]}`);
+      else ok.push({ preset: clean, origin });
+    }
+  }
+  return { ok, ko };
 }
+function importPreset({ preset, origin }, { envoyer = true } = {}) {
+  loadPreset({ ...preset, source: 'import' }, { envoyer });
+  $('sauverNom').value = preset.name; $('sauverDesc').value = preset.description || '';
+  status(`Preset « ${preset.name} » importé depuis ${origin}.${envoyer ? '' : ' Cliquez sur « Envoyer tout le réglage » pour l’appliquer au piano.'} « Enregistrer le preset » le garde dans vos presets.`);
+}
+let aChoisir = [];
+function importer(files, opts) {
+  const { ok, ko } = presetsFrom(files);
+  aChoisir = ok;
+  $('choixImport').innerHTML = ok.length > 1
+    ? ok.map(({ preset, origin }, i) => `<li><button class="preset" type="button" data-import="${i}"><b>${esc(preset.name)}</b><span>${esc(preset.description || origin)}</span></button></li>`).join('')
+    : '';
+  $('choixImport').hidden = ok.length < 2;
+  const ignores = ko.length ? ` ${ko.length} ignoré${ko.length > 1 ? 's' : ''} : ${ko.join(' ; ')}` : '';
+  if (!ok.length) throw new Error(ko.join(' ; ') || 'aucun preset trouvé');
+  if (ok.length === 1) { importPreset(ok[0], opts); if (ignores) status($('statut').textContent + ignores); }
+  else status(`${ok.length} presets trouvés : choisissez-en un sous « Importer ».${ignores}`);
+}
+$('choixImport').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-import]'); if (!b) return;
+  importPreset(aChoisir[+b.dataset.import]);
+  $('choixImport').querySelectorAll('.preset').forEach((x) => x.setAttribute('aria-current', x === b));
+});
 $('formImporter').onsubmit = async (e) => {
   e.preventDefault();
   const src = $('importSource').value.trim();
   try {
-    if (/^https?:\/\//i.test(src)) importPreset(await fetchPresetText(src), new URL(src).hostname);
-    else importPreset(src, 'le texte collé');
+    importer(/^https?:\/\//i.test(src) ? await fetchPresetFiles(src) : [{ text: src, origin: 'le texte collé' }]);
     $('importSource').value = '';
   } catch (err) { status('Import impossible : ' + err.message); }
 };
 $('importFichierBtn').onclick = () => $('importFichier').click();
 $('importFichier').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { importPreset(await f.text(), f.name); } catch (err) { status('Import impossible : ' + err.message); }
+  try { importer([{ text: await f.text(), origin: f.name }]); } catch (err) { status('Import impossible : ' + err.message); }
   e.target.value = '';
 };
 
@@ -626,8 +659,10 @@ if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }
 if (!STATIQUE) setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
 else $('mesPresets').previousElementSibling.textContent = 'Mes presets (dans ce navigateur)';
 // Lien de partage : ?preset=<adresse d'un gist ou d'un JSON>. Le preset s'affiche ; il ne part au piano qu'avec « Envoyer tout le réglage ».
-const lien = new URLSearchParams(location.search).get('preset');
-if (lien) fetchPresetText(lien).then((t) => importPreset(t, new URL(lien).hostname, { envoyer: false })).catch((err) => status('Import du lien impossible : ' + err.message));
+// Un « #file-… » non encodé atterrit dans l'ancre de la page : on le rend au lien du gist.
+let lien = new URLSearchParams(location.search).get('preset');
+if (lien && !lien.includes('#') && location.hash.startsWith('#file-')) lien += location.hash;
+if (lien) fetchPresetFiles(lien).then((files) => importer(files, { envoyer: false })).catch((err) => status('Import du lien impossible : ' + err.message));
 tele({ ev: 'page-load', ui: 'reglage' });
 // Déjà autorisé dans Chrome : on se connecte sans attendre de clic.
 navigator.permissions?.query({ name: 'midi', sysex: true }).then((r) => { if (r.state === 'granted') connect(); }).catch(() => {});
