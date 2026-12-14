@@ -8,6 +8,11 @@
 <style>
 :root{
   --fiche:#E8ECEF;      /* fond : fiche d'atelier */
+  --blanc:#FFFFFF;      /* surfaces de travail */
+  --vert:#23785A;       /* piano connecté */
+  --vert-pale:#E2F1EA;
+  --ambre:#A86A12;      /* piano introuvable */
+  --ombre:0 1px 2px rgba(32,36,42,.06),0 8px 24px -12px rgba(32,36,42,.18);
   --papier:#F6F8F9;     /* panneaux */
   --ebene:#20242A;      /* encre */
   --gris:#5E6670;       /* texte secondaire */
@@ -27,35 +32,63 @@ button,select,input,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
 /* En-tête */
-.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:16px clamp(16px,3vw,40px);border-bottom:1px solid var(--trait);background:var(--fiche)}
-.bandeau h1{font-size:clamp(24px,3vw,34px);font-weight:750;letter-spacing:-.02em;line-height:1;margin:0;font-variation-settings:"opsz" 96}
-.bandeau h1 small{display:block;font:italic 400 15px/1.3 var(--texte);letter-spacing:0;color:var(--gris);margin-top:6px}
+.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px clamp(16px,3vw,40px);border-bottom:1px solid var(--trait);background:rgba(232,236,239,.86);backdrop-filter:blur(10px);position:sticky;top:0;z-index:5}
+.bandeau h1{font-size:clamp(22px,2.6vw,28px);font-weight:750;letter-spacing:-.02em;line-height:1;margin:0;font-variation-settings:"opsz" 96}
+.bandeau h1 small{display:block;font:italic 400 14.5px/1.3 var(--texte);letter-spacing:0;color:var(--gris);margin-top:4px}
 .etat{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.lampe{width:12px;height:12px;border-radius:50%;background:var(--trait);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);flex:none}
-.lampe.on{background:var(--laiton)}
-.lampe.sync{background:var(--feutre)}
-#statut{color:var(--gris);font-size:15px;max-width:52ch}
-.btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--ebene);background:transparent;cursor:pointer;font-weight:600}
-.btn:hover{background:var(--papier)}
-.btn.plein{background:var(--ebene);color:var(--papier)}
+
+/* Bouton de connexion : un seul bouton, qui dit l'état du piano */
+.connexion{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 20px 0 16px;border-radius:999px;border:1px solid var(--ebene);background:var(--ebene);color:#fff;font-weight:600;cursor:pointer;transition:background .25s,border-color .25s,color .25s,box-shadow .25s}
+.connexion:hover{background:#000}
+.connexion .voyant{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.45);flex:none;transition:background .25s}
+.connexion svg{width:18px;height:18px;flex:none}
+.connexion[data-etat=attente] .voyant{background:transparent;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;animation:tourne .8s linear infinite}
+.connexion[data-etat=on],.connexion[data-etat=sync]{background:var(--vert);border-color:var(--vert);cursor:default;box-shadow:0 0 0 4px var(--vert-pale)}
+.connexion[data-etat=on] .voyant,.connexion[data-etat=sync] .voyant{background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,.7);animation:pouls 2.4s ease-out infinite}
+.connexion[data-etat=absent]{background:var(--blanc);border-color:var(--ambre);color:var(--ambre)}
+.connexion[data-etat=absent] .voyant{background:var(--ambre)}
+.connexion[data-etat=absent]:hover{background:#FBF4E8}
+@keyframes tourne{to{transform:rotate(360deg)}}
+@keyframes pouls{0%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}70%{box-shadow:0 0 0 7px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+.rendre{border:0;background:none;color:var(--gris);font-size:14.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:6px}
+.rendre:hover{color:var(--ebene)}
+
+/* Notification : les messages d'état passent en bas de l'écran */
+#statut{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);max-width:min(560px,calc(100vw - 32px));padding:12px 18px;border-radius:12px;background:var(--ebene);color:#fff;font-size:15px;line-height:1.4;box-shadow:0 12px 32px -8px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20}
+#statut.visible{opacity:1;transform:translate(-50%,0)}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);color:var(--ebene);cursor:pointer;font-weight:600;font-size:15px;transition:background .15s,border-color .15s,box-shadow .15s}
+.btn svg{width:17px;height:17px;flex:none}
+.btn:hover{border-color:#AEB7C0;box-shadow:0 1px 3px rgba(32,36,42,.08)}
+.btn.plein{background:var(--ebene);border-color:var(--ebene);color:#fff}
 .btn.plein:hover{background:#000}
-.btn.feutre{background:var(--feutre);border-color:var(--feutre);color:#fff}
-.btn.feutre:hover{background:#8d1d30}
+.btn.feutre{background:var(--feutre);border-color:var(--feutre);color:#fff;box-shadow:0 1px 2px rgba(168,36,58,.25)}
+.btn.feutre:hover{background:#8F1D31;border-color:#8F1D31}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Interrupteur */
+.interrupteur{display:inline-flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;user-select:none}
+.interrupteur input{position:absolute;opacity:0;width:1px;height:1px}
+.interrupteur .piste{position:relative;width:40px;height:24px;border-radius:12px;background:#C3CAD1;transition:background .2s;flex:none}
+.interrupteur .piste::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.interrupteur input:checked+.piste{background:var(--vert)}
+.interrupteur input:checked+.piste::after{transform:translateX(16px)}
+.interrupteur input:focus-visible+.piste{outline:3px solid var(--feutre);outline-offset:2px}
 
 /* Mise en page */
 .atelier{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);align-items:start}
 @media(max-width:960px){.atelier{grid-template-columns:minmax(0,1fr)}}
 
 /* Colonne des presets */
-.presets{position:sticky;top:0;max-height:100vh;overflow:auto;padding:20px clamp(16px,2vw,24px) 40px;border-right:1px solid var(--trait)}
+.presets{position:sticky;top:74px;max-height:calc(100vh - 74px);overflow:auto;padding:20px clamp(16px,2vw,24px) 40px;border-right:1px solid var(--trait)}
 @media(max-width:960px){.presets{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--trait)}}
 .presets h2{font-size:20px;margin:0 0 4px}
 .presets h3{font-size:15px;font-weight:600;color:var(--gris);margin:20px 0 6px}
 .presets ul{list-style:none;margin:0;padding:0}
 .preset{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:10px;cursor:pointer}
-.preset:hover{background:var(--papier)}
-.preset[aria-current=true]{background:var(--papier);box-shadow:inset 3px 0 0 var(--feutre)}
+.preset:hover{background:rgba(255,255,255,.6)}
+.preset[aria-current=true]{background:var(--blanc);box-shadow:var(--ombre),inset 3px 0 0 var(--feutre)}
 .preset b{display:block;font-weight:600}
 .preset span{display:block;font:400 14px/1.35 var(--texte);color:var(--gris);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .preset.err span{color:var(--feutre)}
@@ -82,24 +115,24 @@ button,select,input,textarea{font:inherit;color:inherit}
 #nomPreset{font:600 clamp(22px,2.4vw,28px)/1.15 var(--ui);letter-spacing:-.01em;margin:0}
 #descPreset{font:italic 400 16px/1.45 var(--texte);color:var(--gris);margin:4px 0 0;max-width:70ch}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.actions label{display:flex;align-items:center;gap:8px;font-size:15px}
-.actions input[type=checkbox]{width:20px;height:20px;accent-color:var(--feutre)}
+
 
 /* Onglets par thème */
-.onglets{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--ebene);scrollbar-width:thin}
-.onglet{flex:none;display:flex;align-items:center;gap:7px;min-height:52px;padding:0 12px;font-size:15.5px;border:1px solid transparent;border-bottom:0;border-radius:12px 12px 0 0;background:transparent;cursor:pointer;font-weight:600;color:var(--gris);margin-bottom:-1px}
-.onglet svg{width:22px;height:22px;flex:none}
+.onglets{display:flex;gap:2px;overflow-x:auto;padding:4px;border-radius:14px;background:#DCE1E6;scrollbar-width:none;margin-bottom:14px}
+.onglets::-webkit-scrollbar{display:none}
+.onglet{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;font-size:15px;border:0;border-radius:10px;background:transparent;cursor:pointer;font-weight:600;color:var(--gris);transition:background .2s,color .2s,box-shadow .2s}
+.onglet svg{width:19px;height:19px;flex:none}
 .onglet:hover{color:var(--ebene)}
-.onglet[aria-selected=true]{background:var(--papier);border-color:var(--ebene);color:var(--ebene)}
-.onglet .ecarts{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--laiton);color:#fff;font-size:13px;line-height:22px;text-align:center}
-.panneau{background:var(--papier);border:1px solid var(--ebene);border-top:0;border-radius:0 0 14px 14px;padding:clamp(16px,2.4vw,28px)}
+.onglet[aria-selected=true]{background:var(--blanc);color:var(--ebene);box-shadow:0 1px 2px rgba(32,36,42,.08),0 2px 8px -2px rgba(32,36,42,.12)}
+.onglet .ecarts{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--laiton);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.panneau{background:var(--blanc);border-radius:18px;box-shadow:var(--ombre);padding:clamp(18px,2.6vw,32px)}
 .intro{font:italic 400 16px/1.5 var(--texte);color:var(--gris);margin:0 0 18px;max-width:72ch}
 
 /* Planche + réglages */
 .fiche{display:grid;grid-template-columns:minmax(260px,400px) minmax(0,1fr);gap:20px 40px;align-items:start}
 .fiche+.fiche{margin-top:28px;padding-top:24px;border-top:1px solid var(--trait)}
 @media(max-width:820px){.fiche{grid-template-columns:minmax(0,1fr)}}
-.planche{position:sticky;top:16px;background:var(--fiche);border-radius:12px;padding:14px}
+.planche{position:sticky;top:96px;background:#F1F4F6;border-radius:14px;padding:16px}
 @media(max-width:820px){.planche{position:static}}
 .planche svg{display:block;width:100%;height:auto}
 .planche figcaption{font:italic 14.5px/1.4 var(--texte);color:var(--gris);margin-top:8px}
@@ -145,7 +178,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .choix{display:flex;flex-wrap:wrap;gap:6px;border:0;margin:0;padding:0}
 .choix label{position:relative}
 .choix input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.choix span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--trait);background:#fff;font-size:15px}
+.choix span{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--trait);background:var(--blanc);font-size:15px;transition:background .15s,border-color .15s,color .15s}
+.choix label:hover span{border-color:#AEB7C0}
 .choix input:checked+span{background:var(--ebene);border-color:var(--ebene);color:var(--papier)}
 .choix input:focus-visible+span{outline:3px solid var(--feutre);outline-offset:2px}
 select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--trait);background:#fff;font-size:16px;max-width:100%}
@@ -159,10 +193,12 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
 .sons{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
 .son{position:relative;display:block}
 .son input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.son span{display:block;height:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--trait);background:#fff}
+.son span{display:block;height:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--trait);background:var(--blanc);transition:border-color .15s,box-shadow .15s}
+.son:hover span{border-color:#AEB7C0}
 .son b{display:block;font-weight:600;font-size:15px}
 .son i{display:block;font:400 13.5px/1.35 var(--texte);color:var(--gris);font-style:normal}
-.son input:checked+span{border-color:var(--ebene);box-shadow:inset 0 0 0 1px var(--ebene),inset 4px 0 0 var(--feutre)}
+.son input:checked+span{border-color:var(--ebene);box-shadow:inset 0 0 0 1px var(--ebene);background:#F7F8FA}
+.son input:checked+span b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--feutre);margin-right:8px;vertical-align:1px}
 .son input:focus-visible+span{outline:3px solid var(--feutre);outline-offset:2px}
 
 .journal{margin-top:28px;font:14px/1.5 var(--texte);color:var(--gris)}
@@ -175,12 +211,11 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
 <header class="bandeau">
   <h1>Réglage du CA99<small>Le Virtual Technician, réglé depuis l'ordinateur</small></h1>
   <div class="etat">
-    <span class="lampe" id="lampe" aria-hidden="true"></span>
-    <span id="statut" role="status">Piano non connecté</span>
-    <button class="btn plein" id="connecter">Connecter le piano</button>
-    <button class="btn" id="rendre" hidden>Rendre la main au piano</button>
+    <button class="rendre" id="rendre" hidden title="Déverrouille l’écran du piano ; vos réglages restent en place">Rendre la main au piano</button>
+    <button class="connexion" id="connecter" data-etat="off"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano</span></button>
   </div>
 </header>
+<div id="statut" role="status" aria-live="polite"></div>
 
 <div class="atelier">
   <aside class="presets" aria-labelledby="titrePresets">
@@ -236,9 +271,9 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
         <p id="descPreset"></p>
       </div>
       <div class="actions">
-        <label><input type="checkbox" id="direct" checked> Envoyer chaque changement</label>
-        <button class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici">Lire le piano</button>
-        <button class="btn feutre" id="toutEnvoyer">Envoyer tout le réglage</button>
+        <label class="interrupteur" title="Chaque réglage touché part aussitôt au piano"><input type="checkbox" role="switch" id="direct" checked><span class="piste" aria-hidden="true"></span>Envoyer chaque changement</label>
+        <button class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Lire le piano</button>
+        <button class="btn feutre" id="toutEnvoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Envoyer tout le réglage</button>
       </div>
     </div>
     <div class="onglets" role="tablist" aria-label="Thèmes de réglage" id="onglets"></div>
@@ -721,10 +756,24 @@ function release() {
   if (!out || !synced) return;
   send(K.ASYNC); setSynced(false); status('Main rendue au piano. Vos réglages restent en place.');
 }
+// Bouton de connexion : off, attente, on (relié), sync (écran du piano verrouillé), absent (aucun piano trouvé).
+const CONNEXION = {
+  off: ['Connecter le piano', 'Relier le CA99 en USB, puis cliquer ici'],
+  attente: ['Connexion…', 'Recherche du piano'],
+  on: ['Piano connecté', 'Le CA99 est relié et prêt'],
+  sync: ['Piano connecté', 'Le CA99 est relié ; son écran est verrouillé pendant les réglages'],
+  absent: ['Aucun piano détecté', 'Vérifiez le câble USB et que le piano est allumé, puis cliquez pour réessayer'],
+};
+function setConn(etat) {
+  const b = $('connecter');
+  b.dataset.etat = etat;
+  b.querySelector('.lbl').textContent = CONNEXION[etat][0];
+  b.title = CONNEXION[etat][1];
+  $('rendre').hidden = etat !== 'sync';
+}
 function setSynced(v) {
   synced = v;
-  $('lampe').className = 'lampe ' + (v ? 'sync' : out ? 'on' : '');
-  $('rendre').hidden = !v;
+  setConn(v ? 'sync' : out ? 'on' : 'off');
   if (v) status('Piano en mode application : son écran est verrouillé jusqu’à ce que vous lui rendiez la main.');
 }
 function onMessage(ev) {
@@ -784,9 +833,10 @@ function clearAcks() { document.querySelectorAll('.ack').forEach((a) => { a.clas
 // Connexion : au clic, à l'ouverture si Chrome a déjà autorisé le MIDI, et avant tout envoi.
 async function connect() {
   if (out) return true;
-  if (!navigator.requestMIDIAccess) { status('Web MIDI indisponible : ouvrez cette page dans Chrome.'); return false; }
+  if (!navigator.requestMIDIAccess) { status('Web MIDI indisponible : ouvrez cette page dans Chrome ou Edge.'); return false; }
   try {
-    midi = await navigator.requestMIDIAccess({ sysex: true });
+    if (!midi) setConn('attente');
+    midi = midi || await navigator.requestMIDIAccess({ sysex: true });
     const pick = () => {
       const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
       const isKawai = (p) => /kawai/i.test(p.manufacturer + ' ' + p.name);
@@ -795,15 +845,17 @@ async function connect() {
       if (i) i.onmidimessage = onMessage;
       const changedPort = (o || null) !== out;
       out = o || null;
-      $('connecter').textContent = out ? 'Piano connecté' : 'Connecter le piano';
-      $('connecter').disabled = !!out;
-      if (!changedPort) return; // simple ouverture d'un port déjà choisi
+      if (!changedPort) { // aucun changement de port : nouvelle tentative, ou piano toujours absent
+        if (!out) { setConn('absent'); status('Aucun piano Kawai détecté. Vérifiez le câble USB et que le piano est allumé.'); }
+        return;
+      }
       setSynced(false);
+      if (!out) setConn('absent');
       status(out ? `Connecté à ${o.name}. Les changements partent dès que vous touchez un réglage.` : 'Aucun piano Kawai détecté. Vérifiez le câble USB.');
       tele({ ev: 'ports', found: !!out });
     };
     midi.onstatechange = pick; pick();
-  } catch (e) { status('Accès MIDI refusé (' + e.name + '). Autorisez le MIDI et les messages SysEx pour cette page.'); }
+  } catch (e) { setConn('off'); status('Accès MIDI refusé (' + e.name + '). Autorisez le MIDI et les messages SysEx pour cette page.'); }
   return !!out;
 }
 $('connecter').onclick = connect;
@@ -998,7 +1050,13 @@ $('importFichier').onchange = async (e) => {
 };
 
 // ---------- Divers ----------
-function status(t) { $('statut').textContent = t; tele({ ev: 'status', msg: t }); }
+let statutTimer;
+function status(t) {
+  const s = $('statut');
+  s.textContent = t; s.classList.add('visible');
+  clearTimeout(statutTimer); statutTimer = setTimeout(() => s.classList.remove('visible'), Math.max(4000, t.length * 70));
+  tele({ ev: 'status', msg: t });
+}
 function log(dir, bytes) {
   const li = document.createElement('li');
   li.innerHTML = `${dir} <code>${K.hex(bytes)}</code>`;
