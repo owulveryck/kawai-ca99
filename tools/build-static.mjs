@@ -20,6 +20,7 @@ if (!html.includes('<meta charset="utf-8">')) throw new Error('web/index.html : 
 fs.writeFileSync(path.join(OUT, 'index.html'), html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="kawai-statique" content="1">'));
 fs.copyFileSync(path.join(ROOT, 'web/kawai-ca99.js'), path.join(OUT, 'kawai-ca99.js'));
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
+fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });
 
 const mine = fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => {
   const p = JSON.parse(r('presets/' + f));

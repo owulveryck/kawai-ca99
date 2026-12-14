@@ -27,6 +27,8 @@ Web MIDI exige Chrome (ou Edge) et une page en HTTPS, ce que GitHub Pages fourni
 - `F0 40 7F 7E 08 02 01 00 F7` (Async) rend la main au piano ; les réglages sont conservés.
 - Encodages : `web/kawai-ca99.js`.
 
-## Régénérer les données
+## Licence et marques
 
-`tools/KwmDecrypt.java` déchiffre `assets/appUI.xxx` de l'APK (`java tools/KwmDecrypt.java <dossier assets> appUI.kwm`, contrôle MD5 inclus). L'archive obtenue contient `lib/kawaipianojs/json/sysex.json`, `vt.json`, etc.
+Le code de ce dépôt est sous licence MIT (voir `LICENSE`). Les polices de `web/fonts/` (Bricolage Grotesque, Spectral) sont sous licence SIL Open Font License 1.1 (`web/fonts/OFL-*.txt`).
+
+Projet indépendant, non affilié à Kawai ni approuvé par Kawai. Kawai, Shigeru Kawai, CA99 et Virtual Technician sont des marques de Kawai Musical Instruments Mfg. Co., Ltd. Les encodages du protocole MIDI ont été relevés à des fins d'interopérabilité, pour piloter un piano dont on est propriétaire.

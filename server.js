@@ -13,7 +13,7 @@ const PORT = +process.env.PORT || 8000;
 const DIR = __dirname;
 const PRESETS = path.join(DIR, 'presets');
 const LOG = path.join(DIR, 'lab-events.log');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const STATIC = {
   '/': 'web/index.html',
   '/kawai-ca99.js': 'web/kawai-ca99.js',
@@ -59,6 +59,10 @@ http.createServer(async (req, res) => {
       fs.mkdirSync(PRESETS, { recursive: true });
       fs.writeFileSync(path.join(PRESETS, name), JSON.stringify({ ...clean, source: 'mine' }, null, 2) + '\n');
       return send(res, 200, JSON.stringify({ file: name }));
+    }
+    if (req.method === 'GET' && /^\/fonts\/[\w.-]+$/.test(url)) {
+      const f = path.join(DIR, 'web', url);
+      if (fs.existsSync(f)) return send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)] || 'application/octet-stream');
     }
     if (req.method === 'GET' && STATIC[url]) {
       const f = path.join(DIR, STATIC[url]);
