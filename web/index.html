@@ -30,6 +30,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--feutre);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 [hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* En-tête */
 .bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px clamp(16px,3vw,40px);border-bottom:1px solid var(--trait);background:rgba(232,236,239,.86);backdrop-filter:blur(10px);position:sticky;top:0;z-index:5}
@@ -77,12 +78,37 @@ button,select,input,textarea{font:inherit;color:inherit}
 .interrupteur input:focus-visible+.piste{outline:3px solid var(--feutre);outline-offset:2px}
 
 /* Mise en page */
-.atelier{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);align-items:start}
-@media(max-width:960px){.atelier{grid-template-columns:minmax(0,1fr)}}
+.atelier{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);align-items:start;transition:grid-template-columns .3s cubic-bezier(.3,.7,.2,1)}
+/* Ordinateur : la colonne des presets se replie ; les réglages prennent toute la largeur. */
+.atelier.replie{grid-template-columns:0 minmax(0,1fr)}
+.atelier.replie .presets{visibility:hidden;padding-left:0;padding-right:0;border-right-color:transparent}
+.voile,.fermer-menu{display:none}
+/* Mobile : les presets deviennent un tiroir qui glisse depuis la gauche. */
+@media(max-width:960px){
+  .atelier,.atelier.replie{grid-template-columns:minmax(0,1fr)}
+  .atelier .presets,.atelier.replie .presets{position:fixed;top:0;left:0;bottom:0;width:min(86vw,340px);max-height:none;z-index:40;background:var(--fiche);border-right:0;padding:16px 20px 40px;box-shadow:0 0 48px rgba(0,0,0,.28);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.3,.7,.2,1),visibility .3s}
+  .atelier.ouvert .presets{transform:none;visibility:visible}
+  .voile{display:block;position:fixed;inset:0;background:rgba(20,24,28,.42);z-index:35;opacity:0;pointer-events:none;transition:opacity .3s}
+  .atelier.ouvert .voile{opacity:1;pointer-events:auto}
+  .fermer-menu{display:inline-flex}
+}
+.tete-presets{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fermer-menu{align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);font-size:22px;line-height:1;cursor:pointer}
+
+/* Bouton burger */
+.marque{display:flex;align-items:center;gap:14px}
+.burger{width:44px;height:44px;border-radius:12px;border:1px solid var(--trait);background:var(--blanc);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:border-color .15s,box-shadow .15s}
+.burger:hover{border-color:#AEB7C0;box-shadow:0 1px 3px rgba(32,36,42,.08)}
+.burger i{position:relative;display:block;width:18px;height:2px;border-radius:1px;background:var(--ebene);transition:background .2s}
+.burger i::before,.burger i::after{content:"";position:absolute;left:0;width:18px;height:2px;border-radius:1px;background:var(--ebene);transition:transform .25s}
+.burger i::before{top:-6px}
+.burger i::after{top:6px}
+.burger[aria-expanded=true] i{background:transparent}
+.burger[aria-expanded=true] i::before{transform:translateY(6px) rotate(45deg)}
+.burger[aria-expanded=true] i::after{transform:translateY(-6px) rotate(-45deg)}
 
 /* Colonne des presets */
-.presets{position:sticky;top:74px;max-height:calc(100vh - 74px);overflow:auto;padding:20px clamp(16px,2vw,24px) 40px;border-right:1px solid var(--trait)}
-@media(max-width:960px){.presets{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--trait)}}
+.presets{position:sticky;top:74px;max-height:calc(100vh - 74px);overflow:auto;padding:20px clamp(16px,2vw,24px) 40px;border-right:1px solid var(--trait);transition:padding .3s,visibility .3s}
 .presets h2{font-size:20px;margin:0 0 4px}
 .presets h3{font-size:15px;font-weight:600;color:var(--gris);margin:20px 0 6px}
 .presets ul{list-style:none;margin:0;padding:0}
@@ -109,7 +135,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .outil code{font:13px ui-monospace,monospace;background:var(--papier);padding:1px 4px;border-radius:4px}
 
 /* Éditeur */
-.editeur{padding:20px clamp(16px,3vw,40px) 64px;max-width:1240px}
+.editeur{padding:20px clamp(16px,3vw,40px) 64px;max-width:1240px;width:100%;margin-inline:auto}
 .entete{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 24px;margin-bottom:18px}
 .entete .titre{flex:1 1 320px}
 #nomPreset{font:600 clamp(22px,2.4vw,28px)/1.15 var(--ui);letter-spacing:-.01em;margin:0}
@@ -209,7 +235,10 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
 </head>
 <body>
 <header class="bandeau">
-  <h1>Réglage du CA99<small>Le Virtual Technician, réglé depuis l'ordinateur</small></h1>
+  <div class="marque">
+    <button class="burger" id="menu" aria-controls="presets" aria-expanded="true" title="Afficher ou masquer les presets"><i aria-hidden="true"></i><span class="sr">Presets</span></button>
+    <h1>Réglage du CA99<small>Le Virtual Technician, réglé depuis l'ordinateur</small></h1>
+  </div>
   <div class="etat">
     <button class="rendre" id="rendre" hidden title="Déverrouille l’écran du piano ; vos réglages restent en place">Rendre la main au piano</button>
     <button class="connexion" id="connecter" data-etat="off"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano</span></button>
@@ -218,8 +247,9 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
 <div id="statut" role="status" aria-live="polite"></div>
 
 <div class="atelier">
-  <aside class="presets" aria-labelledby="titrePresets">
-    <h2 id="titrePresets">Presets</h2>
+  <div class="voile" id="voile" aria-hidden="true"></div>
+  <aside class="presets" id="presets" aria-labelledby="titrePresets">
+    <div class="tete-presets"><h2 id="titrePresets">Presets</h2><button class="fermer-menu" id="fermerMenu" aria-label="Fermer les presets">×</button></div>
     <h3>Mes presets</h3>
     <ul id="mesPresets"></ul>
     <details class="kawai" id="blocKawai" open>
@@ -918,8 +948,33 @@ function renderPresets() {
   $('presetsKawai').innerHTML = kawai.map(([p, i]) => presetItem(p, i)).join('');
 }
 document.querySelector('.presets').addEventListener('click', (e) => {
-  const b = e.target.closest('.preset'); if (b) loadPreset(presets[+b.dataset.i]);
+  const b = e.target.closest('.preset[data-i]'); if (!b) return;
+  loadPreset(presets[+b.dataset.i]);
+  if (mobile.matches) setMenu(false);
 });
+
+// ---------- Menu des presets (burger) ----------
+// Ordinateur : colonne repliable, choix mémorisé. Mobile : tiroir fermé par défaut, par-dessus la page.
+const mobile = matchMedia('(max-width: 960px)');
+const MENU_KEY = 'kawai-menu-ouvert';
+let menuOuvert = false;
+function setMenu(ouvert, { focus = false } = {}) {
+  menuOuvert = ouvert;
+  const a = document.querySelector('.atelier');
+  a.classList.toggle('replie', !ouvert);
+  a.classList.toggle('ouvert', ouvert);
+  $('menu').setAttribute('aria-expanded', ouvert);
+  if (!mobile.matches) localStorage.setItem(MENU_KEY, ouvert ? '1' : '0');
+  // Le tiroir ne devient focalisable qu'à la fin de son animation.
+  if (focus && mobile.matches) { if (ouvert) setTimeout(() => $('fermerMenu').focus(), 320); else $('menu').focus(); }
+}
+const menuParDefaut = () => !mobile.matches && localStorage.getItem(MENU_KEY) !== '0';
+setMenu(menuParDefaut());
+mobile.addEventListener('change', () => setMenu(menuParDefaut()));
+$('menu').onclick = () => setMenu(!menuOuvert, { focus: true });
+$('fermerMenu').onclick = () => setMenu(false, { focus: true });
+$('voile').onclick = () => setMenu(false, { focus: true });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOuvert && mobile.matches) setMenu(false, { focus: true }); });
 // Version statique : les presets enregistrés vivent dans le stockage local du navigateur.
 const LOCAL_KEY = 'kawai-ca99-presets';
 function localPresets() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } }
@@ -1068,8 +1123,6 @@ await refreshPresets();
 if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }
 if (!STATIQUE) setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
 else $('mesPresets').previousElementSibling.textContent = 'Mes presets (dans ce navigateur)';
-// Sur petit écran, la liste des presets Kawai est repliée pour laisser voir les réglages.
-if (matchMedia('(max-width: 960px)').matches) $('blocKawai').open = false;
 // Le skill se télécharge depuis le site publié ; la version locale renvoie vers lui.
 if (!STATIQUE) $('lienSkill').href = 'https://owulveryck.github.io/kawai-ca99/kawai-preset-skill.zip';
 // Lien de partage : ?preset=<adresse d'un gist ou d'un JSON>. Le preset s'affiche ; il ne part au piano qu'avec « Envoyer tout le réglage ».
