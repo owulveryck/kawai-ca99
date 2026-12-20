@@ -16,14 +16,30 @@ for (let n = 21, blanches = 0; n <= 108; n++) {
   TOUCHES.set(n, noire ? { noire, x: (blanches - 0.3) / 52, l: 0.6 / 52 } : { noire, x: blanches / 52, l: 1 / 52 });
   if (!noire) blanches++;
 }
+// Sur un écran étroit, le clavier se limite aux octaves que la prise utilise (deux au moins), pour rester lisible.
+const ENTIER = { x: 0, l: 1 }, cadres = new WeakMap();
+function cadreDe(notes) {
+  if (!notes.length) return ENTIER;
+  if (!cadres.has(notes)) {
+    let bas = 108, haut = 21;
+    for (const { note } of notes) if (TOUCHES.has(note)) { bas = Math.min(bas, note); haut = Math.max(haut, note); }
+    bas = Math.max(21, bas - (bas % 12)); haut = Math.min(108, haut - (haut % 12) + 11);
+    if (haut - bas < 23) { if (bas >= 60) bas -= 12; else haut += 12; }
+    const g = TOUCHES.get(bas), d = TOUCHES.get(haut);
+    cadres.set(notes, g && d && haut > bas ? { x: g.x, l: d.x + d.l - g.x } : ENTIER);
+  }
+  return cadres.get(notes);
+}
 const FOND = '#17181B', VISIBLE = 5000; // ms de jeu montrées au-dessus du clavier
 // À la lecture, les notes descendent vers le clavier ; à l'enregistrement, elles en montent.
-function dessinerClavier(ctx, w, h, { t, notes, pedale }, { monte, touches }) {
-  const hc = Math.max(46, Math.min(104, w * 0.092)), bas = h - hc, px = bas / VISIBLE;
+function dessinerClavier(ctx, largeur, h, { t, notes, pedale }, { monte, touches }) {
+  // w : largeur du clavier entier, dont on ne voit que le cadre, à partir de x0.
+  const cadre = largeur < 600 && !monte ? cadreDe(notes) : ENTIER, w = largeur / cadre.l, x0 = cadre.x * w;
+  const hc = Math.max(46, Math.min(104, h * 0.3, w * 0.092)), bas = h - hc, px = bas / VISIBLE;
   const Y = (x) => (monte ? bas - (t - x) * px : bas - (x - t) * px);
-  ctx.fillStyle = FOND; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = FOND; ctx.fillRect(0, 0, largeur, h);
   ctx.fillStyle = '#2A2C31';
-  for (const n of [24, 36, 48, 60, 72, 84, 96, 108]) ctx.fillRect(Math.round(TOUCHES.get(n).x * w), 0, 1, bas);
+  for (const n of [24, 36, 48, 60, 72, 84, 96, 108]) ctx.fillRect(Math.round(TOUCHES.get(n).x * w - x0), 0, 1, bas);
   const barre = (debut, fin, x, l, rayon) => {
     const y1 = Math.max(-8, Math.min(Y(debut), Y(fin))), y2 = Math.min(bas, Math.max(Y(debut), Y(fin)));
     if (y2 < 0 || y1 > bas) return;
@@ -40,25 +56,25 @@ function dessinerClavier(ctx, w, h, { t, notes, pedale }, { monte, touches }) {
     if (fin < t - VISIBLE || (!monte && fin < t)) continue;
     ctx.fillStyle = active ? (monte ? '#E2566C' : '#FFFFFF') : `rgb(${[0, 4, 12].map((c) => Math.round(120 + 90 * (n.velocite / 127)) + c).join(',')})`;
     const marge = k.noire ? 0 : k.l * w * 0.1;
-    barre(n.debut, fin, k.x * w + marge, k.l * w - 2 * marge, Math.min(4, k.l * w / 4));
+    barre(n.debut, fin, k.x * w - x0 + marge, k.l * w - 2 * marge, Math.min(4, k.l * w / 4));
   }
   const allume = monte ? '#E2566C' : '#D9B765';
-  ctx.fillStyle = FOND; ctx.fillRect(0, bas, w, hc);
+  ctx.fillStyle = FOND; ctx.fillRect(0, bas, largeur, hc);
   for (const noire of [false, true]) for (const [n, k] of TOUCHES) {
     if (k.noire !== noire) continue;
     ctx.fillStyle = allumees.has(n) ? allume : noire ? FOND : '#F7F7F8';
     ctx.beginPath();
-    if (noire) ctx.roundRect(k.x * w, bas + 4, k.l * w, hc * 0.6, [0, 0, 2, 2]); else ctx.roundRect(k.x * w + 0.5, bas + 4, k.l * w - 1, hc - 7, [0, 0, 3, 3]);
+    if (noire) ctx.roundRect(k.x * w - x0, bas + 4, k.l * w, hc * 0.6, [0, 0, 2, 2]); else ctx.roundRect(k.x * w - x0 + 0.5, bas + 4, k.l * w - 1, hc - 7, [0, 0, 3, 3]);
     ctx.fill();
   }
-  ctx.fillStyle = '#A8243A'; ctx.fillRect(0, bas, w, 4); // le feutre
+  ctx.fillStyle = '#A8243A'; ctx.fillRect(0, bas, largeur, 4); // le feutre
 }
 
 // surEtat(etat) : 'repos' | 'attente' | 'enregistre' | 'lecture', pour que la page le montre dans les autres espaces.
 export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {}, tele, serveur }) {
   hote.innerHTML = `
-    <aside class="lateral prises" aria-labelledby="titrePrises">
-      <h2 id="titrePrises">Mes prises</h2>
+    <aside class="lateral prises" id="plPrises" popover aria-labelledby="titrePrises">
+      <header><h2 id="titrePrises">Mes prises</h2><button type="button" class="btn fermer" popovertarget="plPrises" popovertargetaction="hide">Fermer</button></header>
       <div id="plListe"></div>
       <button type="button" class="btn" id="plImporter" title="Un fichier .mid venu d’ailleurs se joue aussi sur le piano">Ouvrir un fichier MIDI…</button>
       <input type="file" id="plFichier" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
@@ -77,6 +93,7 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
           <div class="principales">
             <button type="button" class="jouer" id="plJouer"></button>
             <button type="button" class="rec" id="plRec"><span class="pastille-rec" aria-hidden="true"></span><span class="lbl"></span></button>
+            <button type="button" class="ouvrir-prises" id="plOuvrirPrises" popovertarget="plPrises" title="Mes prises" aria-label="Mes prises">${ico('M9 18V6l11-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z')}</button>
           </div>
           <div class="secondaires">
             <button type="button" id="plRenommer" title="Renommer" aria-label="Renommer la prise">${ico('M4 20h4L19 9l-4-4L4 16zM13 7l4 4')}</button>
@@ -111,7 +128,7 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
     const rec = $('plRec'), lbl = { attente: 'Annuler', enregistre: 'Arrêter' }[etat] || 'Enregistrer';
     rec.dataset.etat = etat; rec.querySelector('.lbl').textContent = lbl;
     for (const id of ['plJouer', 'plPosition', 'plRenommer', 'plTelecharger', 'plSupprimer']) $(id).disabled = occ || !p;
-    $('plImporter').disabled = occ;
+    $('plImporter').disabled = $('plOuvrirPrises').disabled = occ;
     majListe(occ);
     if (visible()) {
       if (vue === 'partition') partition.montrer(p);
@@ -156,12 +173,15 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
   new ResizeObserver(() => { if (visible()) dessiner(); }).observe(toile);
 
   // ---------- Interaction ----------
+  // Sur un écran étroit, la liste est un volet (popover) ; sur un grand écran, la même liste reste à gauche.
+  const volet = $('plPrises'), fermerVolet = () => { if (volet.matches(':popover-open')) volet.hidePopover(); };
+  matchMedia('(max-width:900px)').addEventListener('change', fermerVolet);
   $('plRec').onclick = () => (occupe() ? enr.arreter() : enr.demarrer());
   $('plJouer').onclick = () => (enr.etat() === 'lecture' ? enr.pause() : enr.jouer());
   $('plPosition').oninput = (e) => enr.chercher(+e.target.value);
   $('plImporter').onclick = () => $('plFichier').click();
-  $('plFichier').onchange = (e) => { const f = e.target.files[0]; if (f) enr.importer(f); e.target.value = ''; };
-  $('plListe').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) enr.choisir(b.dataset.id); });
+  $('plFichier').onchange = (e) => { const f = e.target.files[0]; if (f) { enr.importer(f); fermerVolet(); } e.target.value = ''; };
+  $('plListe').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { enr.choisir(b.dataset.id); fermerVolet(); } });
   hote.querySelector('.vues').addEventListener('click', (e) => { const b = e.target.closest('[data-vue]'); if (b) { vue = b.dataset.vue; maj(); } });
   $('plTelecharger').onclick = () => enr.telecharger(enr.courante().id);
   $('plSupprimer').onclick = () => enr.supprimer(enr.courante().id);

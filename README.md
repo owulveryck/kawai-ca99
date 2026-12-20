@@ -14,7 +14,7 @@ node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
 
 ## Enregistreur
 
-L'espace Studio enregistre ce qui est joué sur le piano et peut le faire rejouer par celui-ci.
+L'espace Studio enregistre ce qui est joué sur le piano et peut le faire rejouer par celui-ci. Sur un téléphone, les deux espaces sont dans la barre du bas, et « Mes prises » s'ouvre par le bouton à la note de musique.
 
 - « Enregistrer », puis jouer : le chrono part à la première note, et les pédales déjà enfoncées sont reprises. « Arrêter » garde la prise.
 - Format : **fichier MIDI standard** (`.mid`, format 0, 960 ticks par noire, tempo conventionnel de 120 à la noire). On y trouve les notes avec leur vélocité, les pédales (forte, douce, tonale) et le son choisi, aux temps exacts du jeu, sans quantification. La mise en mesure se fera à l'étape de lissage.
