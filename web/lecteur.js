@@ -4,6 +4,8 @@
 // Elle reste dans le navigateur (IndexedDB) ; web/suivi.js dit à chaque note quelle mesure montrer.
 import { creerSuivi, instantsDe } from './suivi.js';
 import { partitionDepuisMidi } from './partition-midi.js';
+import { notesPlacees } from './tetes.js';
+import { creerCorrections } from './corrections.js';
 import { esc, fr } from './outils.js';
 
 // ---------- Stockage : une base à part, pour ne pas toucher à celle des prises ----------
@@ -132,15 +134,18 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
       <div class="vues mains" role="group" aria-label="Mains jouées"><button type="button" data-main="deux">Deux mains</button><button type="button" data-main="gauche">Gauche</button><button type="button" data-main="droite">Droite</button></div>
       <button type="button" class="btn" data-action="piano">Connecter le piano</button>
       <button type="button" class="btn rec-lecteur" data-action="rec"><span class="pastille-rec" aria-hidden="true"></span><span class="lbl"></span></button>
+      <label class="interrupteur" title="Marque sur la partition ce qui est joué à côté">Corrections<input type="checkbox" role="switch" class="voir-corrections"><span class="piste" aria-hidden="true"></span></label>
       <button type="button" class="btn" data-action="debut">Au début</button>
       <details class="menu"><summary class="btn">Plus…</summary><div>
         <button type="button" data-action="ecran">Plein écran</button>
+        <label class="exigence">Rythme, dans les corrections<select class="tolerance"><option value="souple">Souple</option><option value="normale">Normal</option><option value="stricte">Strict</option></select></label>
         <span class="essai"><select aria-label="Prise à suivre"></select><button type="button" data-action="essai" title="Suit une prise déjà enregistrée, en silence et à sa vitesse"></button></span></div></details>
     </header>
+    <section class="legende" aria-label="Corrections" hidden></section>
     <div class="lignes" tabindex="-1"></div>`;
   document.body.append(page);
-  const q = (s) => page.querySelector(s), lignes = q('.lignes'), choixPrise = q('select');
-  let p = null, instants = [], suivi = null, main = 'deux', mesure = 0, sur = true;
+  const q = (s) => page.querySelector(s), lignes = q('.lignes'), choixPrise = q('.essai select');
+  let p = null, notes = [], instants = [], suivi = null, main = 'deux', mesure = 0, sur = true;
   let urls = [], cases = [], n = 0, echelle = 1; // cases[k] : numéro du système montré sur la ligne k
   let courant = 0, recul = 0, essai = null, veille = null, rendus = [], retour = null;
 
@@ -149,8 +154,9 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
   function choisirMain(m) {
     const pt = portees(), seule = { droite: pt[0], gauche: pt[pt.length - 1] }[m];
     main = m;
-    instants = instantsDe(p, p.notes.filter((x) => seule === undefined || x[2] === seule).map(([note, debut]) => ({ note, debut })));
+    instants = instantsDe(p, notes.filter((x) => seule === undefined || x.canal === seule));
     suivi = creerSuivi(instants);
+    corrections.nouveau(p, notes, instants, suivi);
     for (const b of page.querySelectorAll('[data-main]')) b.setAttribute('aria-pressed', b.dataset.main === m);
     allerA(mesure);
   }
@@ -181,6 +187,7 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
     cases.forEach((c, k) => {
       const l = lignes.children[k], sys = c === null ? null : p.systemes[c];
       l.hidden = !sys; l.classList.toggle('courante', c === courant);
+      corrections.dessiner(l, c);
       if (!sys) { rendus[k] = null; return; }
       const img = l.querySelector('img'), rep = l.querySelector('.repere');
       const [bx, , bl, bh] = sys.boite, f = Math.min(echelle, l.parentNode.clientHeight / n / bh * 0.97);
@@ -207,8 +214,9 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
   }
   new ResizeObserver(mesurer).observe(lignes);
 
-  function jouer(note, t) {
+  function jouer(note, t, v) {
     const r = suivi.jouer(note, t);
+    corrections.jouer(note, t, v);
     sur = r.confiance >= 0.5;
     const s = placeDe(r.affichee).s;
     // Un bref retour à la ligne d'avant (accords répétés) ne fait pas sauter l'œil.
@@ -222,7 +230,7 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
     if ((st & 0xF0) !== 0x90 || v < MUETTE) return;
     if (essai) arreterEssai(); // on joue pour de vrai
     majPiano();
-    jouer(note, ev.timeStamp || performance.now());
+    jouer(note, ev.timeStamp || performance.now(), v);
   }
 
   // Essai sans piano : les notes d'une prise arrivent à leur heure, sans un son.
@@ -230,17 +238,17 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
     const prise = enr.prises().find((x) => x.id === choixPrise.value); if (!prise) return;
     const notes = enr.analyse(prise).notes.filter((x) => x.velocite >= MUETTE);
     if (!notes.length) return status('Cette prise ne contient aucune note.');
-    allerA(instants[0].mesure);
+    allerA(instants[0].mesure); corrections.effacer();
     const t0 = performance.now() - notes[0].debut;
     let i = 0;
     essai = setInterval(() => {
-      while (i < notes.length && t0 + notes[i].debut <= performance.now()) jouer(notes[i].note, notes[i++].debut);
+      while (i < notes.length && t0 + notes[i].debut <= performance.now()) { const x = notes[i++]; jouer(x.note, x.debut, x.velocite); }
       if (i >= notes.length) arreterEssai();
     }, 20);
     majEssai();
   }
   function arreterEssai() {
-    clearInterval(essai); essai = null;
+    clearInterval(essai); essai = null; corrections.finir();
     suivi.repartir(Math.max(0, instants.findIndex((x) => x.mesure >= mesure))); // l'horloge de la prise n'est pas celle du piano
     majEssai();
   }
@@ -268,7 +276,7 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
   function ouvrir(partition) {
     retour = document.activeElement;
     surOuvrir();
-    p = partition; mesure = p.mesures[0].mesure; courant = 0; n = 0; cases = [];
+    p = partition; notes = notesPlacees(p); mesure = p.mesures[0].mesure; courant = 0; n = 0; cases = [];
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls = p.systemes.map((s) => URL.createObjectURL(new Blob([s.svg], { type: 'image/svg+xml' })));
     q('#lecteurTitre').textContent = p.titre;
@@ -293,15 +301,18 @@ export function creerLecteur({ hote, connecter, sortie, status, enr, chargerVero
   document.addEventListener('fullscreenchange', () => { q('[data-action=ecran]').textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'; });
 
   const menu = q('.menu');
+  const corrections = creerCorrections({ legende: q('.legende'), interrupteur: q('.voir-corrections'), exigence: q('.tolerance'), status,
+    redessiner: () => { if (n) dessiner(); }, allerA: (m) => { if (essai) arreterEssai(); allerA(m); } });
   page.addEventListener('click', async (e) => {
     const menuOuvert = menu.open; // un clic à côté ne fait que le refermer
     const b = e.target.closest('button');
     if (!e.target.closest('.menu') || b) menu.open = false;
+    if (!menuOuvert && corrections.clic(e)) return;
     if (b?.dataset.main) return choisirMain(b.dataset.main);
     if (b) {
       if (b.dataset.action === 'fermer') fermer();
       else if (b.dataset.action === 'rec') { if (['attente', 'enregistre'].includes(enr.etat())) enr.arreter(); else { if (essai) arreterEssai(); enr.demarrer(); } }
-      else if (b.dataset.action === 'debut') { if (essai) arreterEssai(); allerA(p.mesures[0].mesure); }
+      else if (b.dataset.action === 'debut') { if (essai) arreterEssai(); allerA(p.mesures[0].mesure); corrections.effacer(); }
       else if (b.dataset.action === 'essai') { if (essai) arreterEssai(); else lancerEssai(); }
       else if (b.dataset.action === 'piano') { await connecter(); majPiano(); }
       else if (b.dataset.action === 'ecran') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => status('Plein écran refusé par le navigateur.')); }

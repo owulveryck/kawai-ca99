@@ -71,6 +71,22 @@ Elle reste dans le navigateur (IndexedDB), sans serveur.
 
 L'écran montre autant de lignes qu'il en tient. Quand on entame la dernière, celles du haut laissent place à la suite. La mesure jouée est surlignée, plus pâle quand le suivi doute. Un clic sur une mesure, ou les flèches du clavier, replacent le suivi. « Gauche » et « Droite » ne suivent qu'une main. « Enregistrer » enregistre le jeu pendant que la partition avance. « Plus… » permet de suivre une prise déjà enregistrée, en silence. Code : `web/lecteur.js`.
 
+**Corrections** (interrupteur dans la barre) : ce qui est joué à côté se marque sur la partition. Le noir est juste.
+
+| Marque | Sens |
+|---|---|
+| tête rouge, avec son nom | note jouée à la place, ou en trop, à sa vraie hauteur |
+| cercle rouge pointillé | note écrite, non jouée |
+| flèche bleue vers la gauche | trop tôt |
+| flèche orange vers la droite | trop tard |
+
+Toucher une marque l'explique en une phrase. Après un silence, le bandeau propose les mesures à reprendre ; rejouer un passage remplace ses marques. Le rythme se compare au tempo du moment, donné par les notes voisines : ralentir n'est pas une faute. La tolérance se règle dans « Plus… ». Les petites notes et les trémolos ne sont pas jugés sur le rythme. Code : `web/justesse.js` (jugement, sans DOM), `web/corrections.js` (affichage), `web/tetes.js` (place des notes sur la gravure).
+
+```sh
+node tools/eprouver-justesse.mjs partitions/morceau.partition.json             # fautes simulées, connues d'avance
+node tools/eprouver-justesse.mjs partitions/morceau.partition.json prise.mid   # ce qui est signalé dans une vraie prise
+```
+
 `web/suivi.js` cherche, à chaque note jouée, l'endroit le plus plausible d'un morceau connu d'avance (Viterbi en ligne sur les accords de la partition). Fausses notes, oublis, notes en trop et arrêts coûtent un peu sans rien bloquer, et un saut se rattrape en quelques notes. Il donne aussi la mesure à afficher, qui ne recule ou ne saute que si le suivi est sûr. Pour travailler une main, ne lui passer que les notes de sa portée.
 
 ```sh

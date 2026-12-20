@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lireSmf, notesDe } from '../web/midi-fichier.js';
 import { reperes } from '../web/suivi.js';
+import { chercheurDeTetes, objetsDe } from '../web/tetes.js';
 
 const args = process.argv.slice(2);
 const io = args.indexOf('-o');
@@ -65,15 +66,13 @@ if (grave.midis.length !== 1) arret(`un seul morceau par fichier : LilyPond a pr
 
 const lu = lireSmf(fs.readFileSync(grave.midis[0]));
 const { noires, mesureDe } = reperes(lu);
-const fraction = (s) => { const [a, b = 1] = s.split('/'); return (4 * a) / b; }; // rondes -> noires
 const arrondi = (x) => Math.round(x * 100) / 100;
 
 // Systèmes : ceux qui portent des notes (les titres sont écartés).
 const systemes = [], mesures = [], tetes = [];
 let finPrec = -Infinity, debutPrec = null; // début de la dernière mesure posée
 for (const svg of grave.svgs) {
-  const objets = [...svg.matchAll(/<g class="(tete|barre)" data-t="([^"]+)"(?: data-n="(\d*)")?>\s*<g transform="translate\(([-\d.]+), ([-\d.]+)\)">/g)]
-    .map(([, type, t, n, x]) => ({ type, t: fraction(t), n: +n, x: +x }));
+  const objets = objetsDe(svg);
   const ici = objets.filter((o) => o.type === 'tete');
   if (!ici.length) continue;
   const vb = svg.match(/viewBox="([^"]+)"/)[1].trim().split(/\s+/).map(Number);
@@ -102,18 +101,12 @@ for (const svg of grave.svgs) {
 }
 if (!systemes.length) arret('aucune note gravée');
 
-// Chaque note du MIDI retrouve sa tête : même hauteur, au même instant (une petite note s'en écarte un peu).
-const parHauteur = new Map();
-for (const t of tetes) { if (!parHauteur.has(t.n)) parHauteur.set(t.n, []); parHauteur.get(t.n).push(t); }
+// Chaque note du MIDI retrouve sa tête.
+const chercher = chercheurDeTetes(tetes, mesureDe);
 let exactes = 0, voisines = 0;
 const notes = notesDe(lu.evenements).notes.map((n) => {
-  const u = noires(n.debut);
-  const memes = parHauteur.get(n.note) || [];
-  let tete = null, ecart = 1;
-  for (const t of memes) if (Math.abs(t.t - u) < ecart) { ecart = Math.abs(t.t - u); tete = t; }
-  // Trémolo : une tête vaut pour plusieurs notes de la mesure.
-  if (!tete) tete = memes.filter((t) => mesureDe(t.t) === mesureDe(u)).sort((a, b) => Math.abs(a.t - u) - Math.abs(b.t - u))[0] || null;
-  if (tete) { if (ecart < 0.02) exactes++; else voisines++; }
+  const { tete, exacte } = chercher(n.note, noires(n.debut));
+  if (exacte) exactes++; else if (tete) voisines++;
   return [n.note, Math.round(n.debut), n.canal, tete ? tete.s : null, tete ? arrondi(tete.x) : null];
 });
 const sansPlace = notes.length - exactes - voisines;

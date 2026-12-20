@@ -50,6 +50,7 @@ export function partitionDepuisMidi(tk, smf, { titre = '', options } = {}) {
   } finally { tk.setOptions({ svgViewBox: false }); } // l'instance sert aussi à la vue Partition
 
   // Place des mesures et portée de chaque note, lues dans le SVG.
+  let espace = 1; // entre deux lignes de portée
   const systemes = [], mesures = [], parId = new Map(), numero = new Map();
   for (const svg of svgs) {
     const boite = svg.match(/<svg viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
@@ -57,11 +58,13 @@ export function partitionDepuisMidi(tk, smf, { titre = '', options } = {}) {
     const marge = Number(svg.match(/class="page-margin"[^>]*translate\(([-\d.]+)/)?.[1] ?? 0);
     if (!dedans) throw new Error('gravure inattendue de Verovio');
     const X = (x) => Math.round(((+x + marge) * boite[2] * 100) / dedans) / 100, s = systemes.length;
-    let portee = -1, m = null;
-    for (const t of svg.matchAll(/<g id="([^"]+)" class="(measure|staff|note)\b[^"]*"|<path d="M([-\d.]+) [-\d.]+ L([-\d.]+) /g)) {
+    espace = (180 * boite[2]) / dedans;
+    let portee = -1, m = null, note = null;
+    for (const t of svg.matchAll(/<g id="([^"]+)" class="(measure|staff|note)\b[^"]*"|<path d="M([-\d.]+) [-\d.]+ L([-\d.]+) |<g class="notehead"[^>]*>\s*<use [^>]*translate\(([-\d.]+), ([-\d.]+)\)/g)) {
       if (t[2] === 'measure') { m = { mesure: mesures.length + 1, s, x0: null, x1: null }; mesures.push(m); numero.set(t[1], m.mesure); portee = -1; }
       else if (t[2] === 'staff') portee++;
-      else if (t[2] === 'note') parId.set(t[1], { s, portee });
+      else if (t[2] === 'note') parId.set(t[1], note = { s, portee, x: null, y: null });
+      else if (t[5]) { if (note && note.x === null) { note.x = X(t[5]); note.y = X(t[6]); } }
       else if (m && m.x0 === null) { m.x0 = X(t[3]); m.x1 = X(t[4]); } // première ligne de la première portée
     }
     systemes.push({ boite, svg });
@@ -79,8 +82,8 @@ export function partitionDepuisMidi(tk, smf, { titre = '', options } = {}) {
   const notes = carte.flatMap((x) => (x.on || []).flatMap((id) => {
     if (tenues.has(id)) return [];
     const n = parId.get(id), v = tk.getMIDIValuesForElement(id);
-    return n && Number.isFinite(v?.pitch) ? [[v.pitch, Math.round(ms(x.qstamp) * 100) / 100, n.portee, n.s, null]] : [];
+    return n && Number.isFinite(v?.pitch) ? [[v.pitch, Math.round(ms(x.qstamp) * 100) / 100, n.portee, n.s, n.x, n.y]] : [];
   }));
   if (!notes.length || debuts.length !== mesures.length) throw new Error('gravure inattendue de Verovio');
-  return { format: 'partition-suivie', version: 1, titre: titre || lu.titre || 'Partition', chiffrages, tempos: [{ t: 0, noire }], mesures, notes, systemes };
+  return { format: 'partition-suivie', version: 1, titre: titre || lu.titre || 'Partition', chiffrages, tempos: [{ t: 0, noire }], espace, mesures, notes, systemes };
 }
