@@ -4,11 +4,16 @@
 //   GET  /api/presets            liste des presets : presets/*.json + presets d'usine Kawai
 //   POST /api/presets            enregistre un preset dans presets/<nom>.json
 //   PUT|DELETE /api/enregistrements/<id>.mid   copie sur disque des prises de l'enregistreur (enregistrements/)
+//   POST /api/partition  { smf (base64), options, titre, format: 'svg'|'pdf' } -> partition gravée par lilypond
+//                        (le .ly est produit ici par web/lissage.js et web/lilypond.js, jamais reçu du navigateur :
+//                        LilyPond exécute le code Scheme qu'un .ly peut contenir)
 //   POST /log                    journal des événements de la page -> lab-events.log
 // Écoute uniquement sur 127.0.0.1. Port : variable PORT (8000 par défaut, transféré par ChromeOS).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { execFile } = require('child_process');
 
 const PORT = +process.env.PORT || 8000;
 const DIR = __dirname;
@@ -21,6 +26,8 @@ const STATIC = {
   '/kawai-ca99.js': 'web/kawai-ca99.js',
   '/platine.js': 'web/platine.js',
   '/midi-fichier.js': 'web/midi-fichier.js',
+  '/lissage.js': 'web/lissage.js',
+  '/lilypond.js': 'web/lilypond.js',
   '/favicon.svg': 'web/favicon.svg',
   '/apple-touch-icon.png': 'web/apple-touch-icon.png',
   '/lab': 'kawai-midi-lab.html',
@@ -53,6 +60,31 @@ function listPresets() {
   return [...mine.sort((a, b) => (b.mtime || 0) - (a.mtime || 0)), ...kawai];
 }
 
+// Options de lissage acceptées du navigateur : vérifiées une à une, le reste est ignoré.
+function optionsSures(o = {}) {
+  const s = {};
+  if (typeof o.mesure === 'string' && /^\s*\d{1,2}\/\d{1,2}(\s+\d{1,2}\/\d{1,2})*\s*$/.test(o.mesure)) s.mesure = o.mesure.trim();
+  if (typeof o.tonalite === 'string' && /^[a-g](is|es|s)?\s+(majeur|mineur)$/i.test(o.tonalite.trim())) s.tonalite = o.tonalite.trim();
+  if ([4, 8, 16].includes(o.tatum)) s.tatum = o.tatum;
+  if (typeof o.hesitation === 'number' && o.hesitation > 0 && o.hesitation < 100) s.hesitation = o.hesitation;
+  if (Number.isInteger(o.partage) && o.partage > 20 && o.partage < 109) s.partage = o.partage;
+  return s;
+}
+async function graver({ smf, options, titre, format }) {
+  const [{ lireSmf }, { lisser }, { versLilypond }] = await Promise.all(['midi-fichier', 'lissage', 'lilypond'].map((m) => import(`./web/${m}.js`)));
+  const partition = lisser(lireSmf(Buffer.from(String(smf), 'base64')).evenements, optionsSures(options));
+  const ly = versLilypond(partition, { titre: String(titre || '').slice(0, 200) });
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'partition-'));
+  try {
+    fs.writeFileSync(path.join(dossier, 'partition.ly'), ly);
+    const args = format === 'pdf' ? ['--pdf'] : ['-dbackend=svg', '-dno-point-and-click'];
+    await new Promise((ok, ko) => execFile('lilypond', ['-l', 'WARNING', ...args, '-o', path.join(dossier, 'partition'), path.join(dossier, 'partition.ly')], { timeout: 120000 }, (e, _o, err) => (e ? ko(new Error(e.code === 'ENOENT' ? 'lilypond n’est pas installé' : String(err || e.message).slice(0, 2000))) : ok())));
+    if (format === 'pdf') return { pdf: fs.readFileSync(path.join(dossier, 'partition.pdf')) };
+    const pages = fs.readdirSync(dossier).filter((f) => f.endsWith('.svg')).sort((a, b) => (parseInt(a.match(/(\d+)\.svg$/)?.[1] || 0) - parseInt(b.match(/(\d+)\.svg$/)?.[1] || 0))).map((f) => fs.readFileSync(path.join(dossier, f), 'utf8'));
+    return { pages };
+  } finally { fs.rmSync(dossier, { recursive: true, force: true }); }
+}
+
 http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   try {
@@ -70,6 +102,17 @@ http.createServer(async (req, res) => {
       return res.writeHead(204).end();
     }
     if (prise && req.method === 'DELETE') { fs.rmSync(path.join(PRISES, prise[1] + '.mid'), { force: true }); return res.writeHead(204).end(); }
+    if (req.method === 'POST' && url === '/api/partition') {
+      // JSON exigé : un autre site ne peut pas l'envoyer à localhost sans requête préalable (CORS), que ce serveur refuse.
+      if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, JSON.stringify({ error: 'JSON attendu' }));
+      if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return send(res, 403, JSON.stringify({ error: 'origine refusée' }));
+      const demande = JSON.parse(await readBody(req, 20e6));
+      try {
+        const r = await graver(demande);
+        if (r.pdf) return send(res, 200, r.pdf, 'application/pdf');
+        return send(res, 200, JSON.stringify(r));
+      } catch (e) { return send(res, 422, JSON.stringify({ error: e.message })); }
+    }
     if (req.method === 'GET' && url === '/api/presets') return send(res, 200, JSON.stringify(listPresets()));
     if (req.method === 'POST' && url === '/api/presets') {
       const p = JSON.parse(await readBody(req));

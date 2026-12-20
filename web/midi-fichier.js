@@ -34,8 +34,8 @@ export function ecrireSmf(evenements, { titre, texte } = {}) {
   ]);
 }
 
-// Fichier MIDI (format 0 ou 1, d'où qu'il vienne) -> { titre, evenements, dureeMs, format, pistes }.
-// Les pistes sont fusionnées ; les changements de tempo sont appliqués ; SysEx et méta-événements écartés.
+// Fichier MIDI (format 0 ou 1, d'où qu'il vienne) -> { titre, evenements, chiffrages, tempos, dureeMs, format, pistes }.
+// Les pistes sont fusionnées ; les changements de tempo sont appliqués ; SysEx et autres méta-événements écartés.
 export function lireSmf(source) {
   const b = source instanceof Uint8Array ? source : new Uint8Array(source);
   let p = 0;
@@ -67,6 +67,7 @@ export function lireSmf(source) {
         const type = b[p++], l = lireVlq(), d = b.subarray(p, p + l);
         p += l;
         if (type === 0x51 && l === 3) bruts.push({ tick, piste, ordre: ordre++, tempo: (d[0] << 16) | (d[1] << 8) | d[2] });
+        else if (type === 0x58 && l >= 2) bruts.push({ tick, piste, ordre: ordre++, chiffrage: { num: d[0], den: 2 ** d[1] } });
         else if (type === 0x03 && !titre && piste === 0) titre = new TextDecoder().decode(d).trim();
         else if (type === 0x2F) break;
       } else if (s === 0xF0 || s === 0xF7) {
@@ -87,14 +88,17 @@ export function lireSmf(source) {
   const smpte = division & 0x8000;
   const msParTickSmpte = smpte ? 1000 / ((256 - (division >> 8)) * (division & 0xFF)) : 0;
   let tempo = TEMPO, tickPrec = 0, msPrec = 0;
-  const evenements = [];
+  const evenements = [], chiffrages = [], tempos = [];
   for (const e of bruts) {
     const ms = smpte ? e.tick * msParTickSmpte : msPrec + ((e.tick - tickPrec) * tempo) / division / 1000;
     tickPrec = e.tick; msPrec = ms;
-    if (e.tempo !== undefined) tempo = e.tempo;
+    if (e.tempo !== undefined) { tempo = e.tempo; tempos.push({ t: ms, noire: 60e6 / e.tempo }); }
+    else if (e.chiffrage) chiffrages.push({ t: ms, ...e.chiffrage });
     else evenements.push({ t: ms, data: e.data });
   }
-  return { titre, evenements, dureeMs: evenements.length ? evenements[evenements.length - 1].t : 0, format, pistes: nPistes };
+  // chiffrages et tempos : méta-événements du fichier (ceux d'un logiciel de notation sont fiables ;
+  // ceux de nos prises sont conventionnels : 4/4 à 120).
+  return { titre, evenements, chiffrages, tempos, dureeMs: evenements.length ? evenements[evenements.length - 1].t : 0, format, pistes: nPistes };
 }
 
 // Événements -> notes (début, fin, vélocité) et périodes de pédale forte. Base de l'affichage et du lissage.

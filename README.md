@@ -20,7 +20,31 @@ La barre en bas de la page enregistre ce qui est joué sur le piano et peut le f
 - Format : **fichier MIDI standard** (`.mid`, format 0, 960 ticks par noire, tempo conventionnel de 120 à la noire). On y trouve les notes avec leur vélocité, les pédales (forte, douce, tonale) et le son choisi, aux temps exacts du jeu, sans quantification. La mise en mesure se fera à l'étape de lissage.
 - Les prises sont gardées dans le navigateur (IndexedDB). Avec `node server.js`, chaque prise est aussi copiée dans `enregistrements/<date>.mid` (ignoré par git), pour la retravailler hors de la page.
 - « Enregistrements » : écouter une prise sur le piano, la renommer, la télécharger en `.mid`, la supprimer. « Ouvrir un fichier MIDI… » importe un `.mid` venu d'ailleurs (format 0 ou 1) pour le faire jouer par le piano. Toutes les pistes passent alors sur le canal 1 ; la batterie General MIDI (canal 10) est écartée.
-- Code : `web/platine.js` (composant) et `web/midi-fichier.js` (lecture et écriture des fichiers MIDI, utilisable aussi depuis Node).
+- Code : `web/platine.js` (composant) et `web/midi-fichier.js` (lecture et écriture des fichiers MIDI, chiffrages et tempos compris ; utilisable aussi depuis Node).
+
+## Partition
+
+L'action « Mettre en partition », dans la liste des enregistrements, transforme une prise en partition LilyPond. Le traitement se fait dans la page (`web/lissage.js`, puis `web/lilypond.js`) :
+
+1. **Nettoyage** : les notes muettes (vélocité infime, touche effleurée) et les accrocs trop brefs sont écartés.
+2. **Accords** : des attaques séparées de quelques dizaines de millisecondes forment un seul accord.
+3. **Pulsation et mesure** : le tatum (souvent la croche) est suivi au fil du morceau, en même temps que la place dans la mesure, par programmation dynamique. Les accents (accords, basses graves, notes longues ou appuyées) attirent les barres de mesure, si bien qu'un ralenti n'ajoute pas de temps. En automatique, le module choisit entre 4/4, 3/4 et 6/8 et peut changer de mesure en cours de morceau. On peut aussi imposer une mesure (`3/4`), ou la suite des mesures dans l'ordre (`3/4 4/4`) : le module ne cherche alors que l'endroit du changement.
+4. **Attaques** : elles sont placées sur la grille du tatum, divisée en 1, 2, 3 (triolets) ou 4.
+5. **Mains, voix et durées** : les mains sont partagées dynamiquement. Une note tenue pendant que la main joue autre chose forme une seconde voix, et une main gauche libre reprend les accords tenus. Une note qui s'arrête un peu avant la suivante, ou qui déborde dessus, s'y raccorde : pas de croche en trop ni de soupir parasite.
+6. **Écriture** : armure, sensible du mineur, durées coupées aux barres et aux temps puis liées, triolets, clés et 8va selon le registre.
+
+Le `.ly` se télécharge partout. Avec `node server.js` et LilyPond installé (`sudo apt install lilypond`), la page montre aussi l'aperçu gravé et propose le PDF. Le serveur refait le `.ly` à partir de la prise et n'accepte jamais de `.ly` venu du navigateur, car LilyPond exécute le code Scheme qu'un `.ly` peut contenir.
+
+En ligne de commande :
+
+```sh
+node tools/partition.mjs prise.mid --mesure "3/4 4/4" --pdf    # options : --tonalite "des majeur", --tatum 8, --hesitation 2, --partage 60
+node tools/verifier.mjs morceau.midi                            # justesse du lissage sur un MIDI produit par LilyPond
+```
+
+`tools/verifier.mjs` prend un MIDI dont on connaît la partition, celui que LilyPond produit avec son bloc `\midi`, qui porte les chiffrages et les tempos. Il compare les barres et les notes retrouvées à partir des seuls temps de jeu avec les vraies. Sur *Merry Christmas Mr. Lawrence* (2040 notes, 3/4 puis 4/4) : 100 % des barres retrouvées, 97,7 % justes ; 88,8 % des attaques et 86,8 % des durées exactes.
+
+Limites : sans métronome, une hésitation (un temps qui s'étire bien au-delà du tempo) peut décaler les barres qui suivent. L'option « Tolérer les hésitations » aide sur une prise hésitante, avec une mesure imposée. Une syncope qui anticipe le temps fort peut attirer la barre à elle.
 
 ## Version statique (GitHub Pages)
 

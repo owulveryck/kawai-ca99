@@ -6,6 +6,8 @@
 // enregistrements/<date>.mid, pour la retravailler hors de la page (lissage, partition).
 // Un .mid venu d'ailleurs s'importe de la même façon, et le piano le joue.
 import { ecrireSmf, lireSmf, notesDe } from './midi-fichier.js';
+import { lisser } from './lissage.js';
+import { versLilypond, orthographe } from './lilypond.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slugify = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'prise';
@@ -19,6 +21,7 @@ const ICONES = {
   renommer: ico('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
   supprimer: ico('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
   ouvrir: ico('<path d="M4 19V5h6l2 2h8v12z"/>'),
+  partition: ico('<path d="M3 6h18M3 10h18M3 14h18M3 18h18" opacity=".45"/><path d="M15 17V5l5 1.5"/><ellipse cx="12.5" cy="17" rx="2.6" ry="2" fill="currentColor"/>'),
 };
 
 const CSS = `
@@ -69,6 +72,26 @@ div.pl-choisir{cursor:default}
 .pl-act svg{width:17px;height:17px}
 .pl-tiroir footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 18px 16px;border-top:1px solid var(--trait)}
 .pl-tiroir footer p{flex:1 1 200px;font:400 13.5px/1.4 var(--texte);color:var(--gris);margin:0}
+.pl-partition{width:min(1040px,calc(100vw - 24px));height:calc(100vh - 32px);max-height:none;padding:0;border:0;border-radius:18px;background:var(--fiche);color:var(--ebene);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.pl-partition[open]{display:flex;flex-direction:column}
+.pl-partition::backdrop{background:rgba(20,24,28,.5)}
+.pl-partition header{display:flex;align-items:flex-start;gap:16px;padding:18px 22px 12px}
+.pl-partition header div{flex:1}
+.pl-partition h2{font-size:21px;margin:0;letter-spacing:-.01em}
+.pl-partition header p{font:italic 400 15px/1.4 var(--texte);color:var(--gris);margin:2px 0 0}
+.pl-fermer{width:40px;height:40px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);font-size:22px;line-height:1;cursor:pointer;flex:none}
+.pl-options{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:0 22px 14px;border-bottom:1px solid var(--trait)}
+.pl-options label{display:grid;gap:4px;font-size:13.5px;font-weight:600;color:var(--gris)}
+.pl-options input[type=text],.pl-options select{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);font-size:15px;font-weight:400;color:var(--ebene)}
+.pl-options input[type=text]{width:10.5em}
+.pl-options .case{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:400;color:var(--ebene);font-size:15px}
+.pl-options .case input{width:18px;height:18px;accent-color:var(--ebene)}
+.pl-options .pousse{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.pl-resume{margin:0;padding:12px 22px;font:400 15px/1.5 var(--texte);color:var(--ebene)}
+.pl-resume b{font:600 15px var(--ui)}
+.pl-pages{flex:1;overflow:auto;padding:4px 22px 22px;display:grid;gap:16px;justify-items:center}
+.pl-pages img{width:min(100%,820px);height:auto;background:#fff;border-radius:6px;box-shadow:var(--ombre)}
+.pl-pages .pl-vide{max-width:60ch;text-align:center;align-self:center}
 @media(max-width:720px){
   .pl-barre{flex-wrap:wrap}
   .pl-piste{order:5;flex-basis:100%;height:36px}
@@ -328,6 +351,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
         <button class="pl-choisir" type="button" data-act="choisir"><b>${esc(p.nom)}</b><span>${esc(quoi)} · ${mmss(p.dureeMs)} · ${p.notes} notes</span></button>
         <button class="pl-act" type="button" data-act="jouer" title="Faire jouer par le piano" aria-label="Faire jouer « ${esc(p.nom)} » par le piano">${ICONES.jouer}</button>
         <button class="pl-act" type="button" data-act="renommer" title="Renommer" aria-label="Renommer « ${esc(p.nom)} »">${ICONES.renommer}</button>
+        <button class="pl-act" type="button" data-act="partition" title="Mettre en partition" aria-label="Mettre « ${esc(p.nom)} » en partition">${ICONES.partition}</button>
         <button class="pl-act" type="button" data-act="telecharger" title="Télécharger le fichier MIDI" aria-label="Télécharger « ${esc(p.nom)} » en MIDI">${ICONES.telecharger}</button>
         <button class="pl-act" type="button" data-act="supprimer" title="Supprimer" aria-label="Supprimer « ${esc(p.nom)} »">${ICONES.supprimer}</button></li>`;
     }).join('') : '<li class="pl-vide">Aucune prise pour l’instant. Appuyez sur « Enregistrer » puis jouez : le chrono part à la première note.</li>';
@@ -424,6 +448,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
       choisir: () => choisir(id),
       jouer: () => jouer(id),
       telecharger: () => telecharger(id),
+      partition: () => ouvrirPartition(id),
       supprimer: () => supprimer(id),
       renommer: () => {
         const p = prises.find((x) => x.id === id), zone = document.createElement('div');
@@ -442,5 +467,98 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   addEventListener('beforeunload', (e) => { if (etat === 'enregistre') e.preventDefault(); });
 
   charger();
+  // ---------- Partition ----------
+  // Lissage et texte LilyPond dans la page ; gravure (aperçu, PDF) par server.js, qui refait le .ly
+  // lui-même à partir de la prise. Les options choisies sont gardées avec la prise.
+  const TONALITES = [['', 'Automatique'],
+    ...[['c', 'do'], ['des', 'ré♭'], ['d', 'ré'], ['es', 'mi♭'], ['e', 'mi'], ['f', 'fa'], ['fis', 'fa♯'], ['ges', 'sol♭'], ['g', 'sol'], ['as', 'la♭'], ['a', 'la'], ['bes', 'si♭'], ['b', 'si']].map(([ly, fr]) => [`${ly} majeur`, `${fr} majeur`]),
+    ...[['c', 'do'], ['cis', 'do♯'], ['d', 'ré'], ['es', 'mi♭'], ['e', 'mi'], ['f', 'fa'], ['fis', 'fa♯'], ['g', 'sol'], ['gis', 'sol♯'], ['a', 'la'], ['bes', 'si♭'], ['b', 'si']].map(([ly, fr]) => [`${ly} mineur`, `${fr} mineur`])];
+  const dlg = document.createElement('dialog');
+  dlg.className = 'pl-partition';
+  dlg.setAttribute('aria-labelledby', 'plPartTitre');
+  dlg.innerHTML = `
+    <header><div><h2 id="plPartTitre">Partition</h2><p id="plPartNom"></p></div><button class="pl-fermer" type="button" aria-label="Fermer">×</button></header>
+    <form class="pl-options" id="plPartForm">
+      <label>Mesure<input type="text" name="mesure" placeholder="automatique" title="Une mesure (3/4), ou la suite des mesures du morceau dans l’ordre (3/4 4/4)"></label>
+      <label>Tonalité<select name="tonalite">${TONALITES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+      <label>Plus petite valeur régulière<select name="tatum"><option value="">Automatique</option><option value="4">noire</option><option value="8">croche</option><option value="16">double croche</option></select></label>
+      <label class="case"><input type="checkbox" name="hesitation">Tolérer les hésitations</label>
+      <div class="pousse"><button class="btn plein" type="submit">Recalculer</button><button class="btn" type="button" id="plLy">${ICONES.telecharger}.ly</button><button class="btn" type="button" id="plPdf"${serveur ? '' : ' hidden'}>${ICONES.telecharger}PDF</button></div>
+    </form>
+    <p class="pl-resume" id="plPartResume" aria-live="polite"></p>
+    <div class="pl-pages" id="plPages"></div>`;
+  document.body.append(dlg);
+  const q = (sel) => dlg.querySelector(sel);
+  dlg.querySelector('.pl-fermer').onclick = () => dlg.close();
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  let enCours = null, urls = [];
+  const optionsDu = (form) => {
+    const f = new FormData(form), o = {};
+    if (f.get('mesure').trim()) o.mesure = f.get('mesure').trim().replace(/\s+/g, ' ');
+    if (f.get('tonalite')) o.tonalite = f.get('tonalite');
+    if (f.get('tatum')) o.tatum = +f.get('tatum');
+    if (f.get('hesitation')) o.hesitation = 2;
+    return o;
+  };
+  const NOTES_FR = { c: 'do', d: 'ré', e: 'mi', f: 'fa', g: 'sol', a: 'la', b: 'si' };
+  function resume(part) {
+    const n = orthographe(part.tonalite)[part.tonalite.tonique];
+    const ton = `${NOTES_FR[n.lettre]}${n.alt > 0 ? '♯' : n.alt < 0 ? '♭' : ''} ${part.tonalite.mode}`;
+    const suite = part.mesures.reduce((acc, m, i) => { const c = `${m.num}/${m.den}`; if (!acc.length || acc[acc.length - 1].c !== c) acc.push({ c, i: i + 1 }); return acc; }, []);
+    const mes = suite.map((x, i) => (i ? `${x.c} à la mesure ${x.i}` : x.c)).join(' puis ');
+    return `<b>${ton.charAt(0).toUpperCase() + ton.slice(1)}</b> · ${mes} · noire ≈ ${part.tempo} · ${part.mesures.length} mesures${part.stats.ecartees ? ` · ${part.stats.ecartees} note${part.stats.ecartees > 1 ? 's' : ''} écartée${part.stats.ecartees > 1 ? 's' : ''} (muettes ou trop brèves)` : ''}`;
+  }
+  async function ouvrirPartition(id) {
+    const p = prises.find((x) => x.id === id); if (!p) return;
+    enCours = { p };
+    const f = q('#plPartForm'), o = p.optionsPartition || {};
+    f.mesure.value = o.mesure || ''; f.tonalite.value = o.tonalite || ''; f.tatum.value = o.tatum || ''; f.hesitation.checked = !!o.hesitation;
+    q('#plPartNom').textContent = p.nom;
+    ouvrirTiroir(false);
+    dlg.showModal();
+    calculer();
+  }
+  async function calculer() {
+    const { p } = enCours, options = optionsDu(q('#plPartForm'));
+    q('#plPartResume').textContent = 'Calcul de la partition…';
+    q('#plPages').innerHTML = '';
+    await new Promise((r) => setTimeout(r, 30)); // laisse le message s'afficher
+    let part;
+    try {
+      part = lisser(lireSmf(p.smf).evenements, options);
+      enCours = { p, options, ly: versLilypond(part, { titre: p.nom }) };
+    } catch (e) { q('#plPartResume').textContent = 'Partition impossible : ' + e.message; return; }
+    q('#plPartResume').innerHTML = resume(part);
+    if (JSON.stringify(options) !== JSON.stringify(p.optionsPartition || {})) { const maj = { ...p, optionsPartition: options }; await garder(maj); enCours.p = maj; }
+    tele({ ev: 'partition', options, mesures: part.mesures.length, ecartMoyen: Math.round(part.stats.ecartMoyen * 1000) / 1000 });
+    if (!serveur) {
+      q('#plPages').innerHTML = '<p class="pl-vide">L’aperçu demande LilyPond, que la page ne peut pas lancer d’ici. Téléchargez le fichier .ly et gravez-le avec LilyPond ou Frescobaldi (lilypond.org) ; avec <code>node server.js</code> et LilyPond installé, l’aperçu s’affiche ici.</p>';
+      return;
+    }
+    q('#plPages').innerHTML = '<p class="pl-vide">Gravure par LilyPond…</p>';
+    try {
+      const r = await graver('svg');
+      const { pages } = await r.json();
+      urls.forEach(URL.revokeObjectURL);
+      urls = pages.map((svg) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
+      q('#plPages').innerHTML = urls.map((u, i) => `<img src="${u}" alt="Page ${i + 1} de la partition">`).join('');
+    } catch (e) { q('#plPages').innerHTML = `<p class="pl-vide">Gravure impossible : ${esc(e.message)}</p>`; }
+  }
+  async function graver(format) {
+    const { p, options } = enCours;
+    let bin = ''; for (const b of p.smf) bin += String.fromCharCode(b);
+    const r = await fetch('api/partition', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ smf: btoa(bin), options, titre: p.nom, format }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'le serveur a répondu ' + r.status);
+    return r;
+  }
+  const telechargerBlob = (blob, nom) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  q('#plPartForm').onsubmit = (e) => { e.preventDefault(); calculer(); };
+  q('#plLy').onclick = () => { if (enCours?.ly) { telechargerBlob(new Blob([enCours.ly], { type: 'text/x-lilypond' }), slugify(enCours.p.nom) + '.ly'); status('Partition exportée en LilyPond.'); } };
+  q('#plPdf').onclick = async () => {
+    if (!enCours?.ly) return;
+    q('#plPdf').disabled = true;
+    try { telechargerBlob(await (await graver('pdf')).blob(), slugify(enCours.p.nom) + '.pdf'); } catch (e) { status('PDF impossible : ' + e.message); } finally { q('#plPdf').disabled = false; }
+  };
+
   return { recevoir };
 }
