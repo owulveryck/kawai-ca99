@@ -20,14 +20,22 @@
   <div class="etat">
     <span id="envoi" role="status"></span>
     <button type="button" id="enCours" hidden><span class="point" aria-hidden="true"></span><span class="lbl"></span></button>
-    <button type="button" class="connexion" id="connecter" data-etat="off" aria-expanded="false" aria-controls="panneauPiano"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano</span></button>
+    <button type="button" class="connexion" id="connecter" data-etat="off" aria-expanded="false" aria-controls="panneauPiano"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano<small></small></span></button>
   </div>
   <section id="panneauPiano" aria-label="Votre piano" hidden>
     <img src="ca99.svg" alt="Le Kawai CA99, vu de face" width="220" height="144">
     <p class="resume"><strong>Kawai CA99</strong><span id="etatPiano"></span></p>
     <div class="liaisons" role="group" aria-label="Liaison">
-      <button type="button" id="usb" aria-pressed="false">Câble USB</button>
-      <button type="button" id="bluetooth" aria-pressed="false">Bluetooth</button>
+      <button type="button" id="usb" aria-pressed="false"><span>Câble USB</span><small></small></button>
+      <button type="button" id="bluetooth" aria-pressed="false"><span>Bluetooth</span><small></small></button>
+    </div>
+    <div id="sansLiaison" hidden>
+      <div class="ios">
+        <p>Sur iPhone et iPad, ni Safari ni Chrome ne permettent à une page de se relier au piano.</p>
+        <p>Vous pouvez essayer <a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener">Bluefy</a>, un navigateur qui ajoute le Bluetooth : installez-le, puis ouvrez-y l’adresse de cette page. Il n’a pas encore été essayé avec le CA99.</p>
+        <button type="button" class="btn plein" id="copierAdresse">Copier l’adresse de la page</button>
+      </div>
+      <p class="autre">Ce navigateur ne permet pas à une page de se relier au piano. Ouvrez-la dans Chrome ou Edge, sur un ordinateur, un Chromebook ou un téléphone Android.</p>
     </div>
     <label class="interrupteur">Envoyer chaque réglage aussitôt<input type="checkbox" role="switch" id="direct" checked><span class="piste" aria-hidden="true"></span></label>
     <button type="button" class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici">Relire les réglages du piano</button>
@@ -170,11 +178,16 @@ const CONNEXION = {
 let liaison = 'off', sansFil = false;
 function majLiaison() {
   const relie = liaison === 'on' || liaison === 'sync';
-  $('connecter').dataset.etat = liaison;
-  $('connecter').querySelector('.lbl').textContent = CONNEXION[liaison][0];
-  $('etatPiano').textContent = CONNEXION[liaison][1];
-  $('usb').setAttribute('aria-pressed', relie && !sansFil);
-  $('bluetooth').setAttribute('aria-pressed', relie && sansFil);
+  const b = $('connecter'), par = sansFil ? 'Bluetooth' : 'câble USB';
+  b.dataset.etat = liaison;
+  b.querySelector('.lbl').firstChild.data = CONNEXION[liaison][0];
+  b.querySelector('small').textContent = relie ? 'Déconnecter…' : '';
+  b.title = relie ? `Relié par ${par}. Ouvre le panneau où le déconnecter.` : '';
+  $('etatPiano').textContent = liaison === 'off' && !piano.usbDisponible ? (piano.bluetoothDisponible ? 'Reliez-le par Bluetooth.' : '') : CONNEXION[liaison][1].replace('Relié', `Relié par ${par}`);
+  for (const [id, ici] of [['usb', relie && !sansFil], ['bluetooth', relie && sansFil]]) {
+    $(id).setAttribute('aria-pressed', ici);
+    $(id).querySelector('small').textContent = ici ? 'Déconnecter' : '';
+  }
   $('rendre').hidden = liaison !== 'sync';
 }
 // Valeur envoyée par le piano : pendant une lecture, ou quand on règle quelque chose sur son écran.
@@ -196,6 +209,7 @@ const piano = creerPiano({
   surMessage: (ev) => studio?.recevoir(ev), // notes et pédales : l'enregistreur
   surValeur: valeurDuPiano,
   surAccuse: marquerRecu,
+  avantCoupure: () => studio?.interrompre(),
 });
 
 const panneau = $('panneauPiano');
@@ -203,8 +217,19 @@ function ouvrirPanneau(ouvert) { panneau.hidden = !ouvert; $('connecter').setAtt
 $('connecter').onclick = () => ouvrirPanneau(panneau.hidden);
 document.addEventListener('pointerdown', (e) => { if (!panneau.hidden && !panneau.contains(e.target) && !$('connecter').contains(e.target)) ouvrirPanneau(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panneau.hidden) { ouvrirPanneau(false); $('connecter').focus(); } });
-$('usb').onclick = piano.choisirUsb;
+$('usb').onclick = piano.basculerUsb;
+$('usb').hidden = !piano.usbDisponible;
 $('bluetooth').hidden = !piano.bluetoothDisponible;
+if (!piano.usbDisponible && !piano.bluetoothDisponible) { // Safari, et tous les navigateurs d'iOS : expliquer plutôt que proposer
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('sansLiaison').hidden = false;
+  $('sansLiaison').querySelector(ios ? '.autre' : '.ios').remove();
+  for (const e of panneau.querySelectorAll('.liaisons, .interrupteur, #lire, #toutEnvoyer, .journal')) e.hidden = true;
+  if (ios) $('copierAdresse').onclick = async () => {
+    const adresse = location.origin + location.pathname;
+    try { await navigator.clipboard.writeText(adresse); status('Adresse copiée. Collez-la dans Bluefy.'); } catch { status('Adresse à ouvrir dans Bluefy : ' + adresse); }
+  };
+}
 $('bluetooth').onclick = piano.basculerBluetooth;
 $('rendre').onclick = () => { piano.rendre(); $('connecter').focus(); };
 $('lire').onclick = async () => {
@@ -231,7 +256,7 @@ function changement(id) {
   reglages.refresh();
   if (!$('direct').checked) return;
   clearTimeout(pending.get(id));
-  pending.set(id, setTimeout(async () => { pending.delete(id); if (await piano.connecter()) envoyerUn(id); else resteAEnvoyer(true); }, 120));
+  pending.set(id, setTimeout(async () => { pending.delete(id); if (await piano.connecter({ auto: true })) envoyerUn(id); else resteAEnvoyer(true); }, 120));
 }
 function messagesDe(id) {
   if (id === 'Sound') return [K.soundMessage(state.sound)];
@@ -246,8 +271,8 @@ async function envoyerUn(id) {
     for (const m of messagesDe(id)) { piano.envoyer(m); marquerEnvoye(id); }
   } catch (e) { resteAEnvoyer(true); status(e.message); }
 }
-async function toutEnvoyer() {
-  if (!(await piano.connecter())) return resteAEnvoyer(true);
+async function toutEnvoyer({ auto = false } = {}) {
+  if (!(await piano.connecter({ auto }))) return resteAEnvoyer(true);
   $('toutEnvoyer').disabled = true;
   try {
     const msgs = K.presetMessages(presets.actuel(), { sync: false, release: false });
@@ -258,7 +283,7 @@ async function toutEnvoyer() {
   } catch (e) { resteAEnvoyer(true); status(e.message); }
   finally { $('toutEnvoyer').disabled = false; }
 }
-$('toutEnvoyer').onclick = toutEnvoyer;
+$('toutEnvoyer').onclick = () => toutEnvoyer();
 
 // ---------- Réglages et presets ----------
 state.vt = defaultsVt();
@@ -268,7 +293,7 @@ const presets = creerPresets({
     const direct = envoyer && $('direct').checked;
     aEnvoyer = !direct;
     reglages.render();
-    if (direct) toutEnvoyer();
+    if (direct) toutEnvoyer({ auto: true });
   },
   surListe: () => reglages.refresh(),
 });

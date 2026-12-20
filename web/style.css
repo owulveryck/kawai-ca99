@@ -44,6 +44,11 @@ code{font:13px ui-monospace,monospace}
 .connexion,#enCours{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 16px;border:1px solid var(--trait);border-radius:22px;background:var(--blanc);font-weight:600;white-space:nowrap}
 .connexion:hover{background:var(--fiche)}
 .voyant{flex:none;width:9px;height:9px;border-radius:50%;background:#9BA0A8}
+.connexion .lbl{display:grid;line-height:1.2;text-align:left}
+.connexion small{font-size:12px;font-weight:500}
+.connexion small:empty,.liaisons small:empty{display:none}
+.connexion:is([data-etat=on],[data-etat=sync]){border-color:var(--vert);background:#E4F2EA;color:#14573A}
+.connexion:is([data-etat=on],[data-etat=sync]):hover{background:#D5EADE}
 .connexion[data-etat=on] .voyant,.connexion[data-etat=sync] .voyant{background:var(--vert)}
 .connexion[data-etat=absent] .voyant{background:var(--ambre)}
 .connexion[data-etat=attente] .voyant{width:13px;height:13px;background:transparent;border:2px solid var(--trait);border-top-color:var(--ebene);animation:tourne .8s linear infinite}
@@ -60,7 +65,13 @@ code{font:13px ui-monospace,monospace}
 .resume strong{display:block;color:var(--ebene);font-size:17px;font-weight:650}
 .liaisons{display:flex;gap:2px;padding:3px;border-radius:22px;background:var(--creux)}
 .liaisons button{flex:1;min-height:44px;border:0;border-radius:20px;background:transparent;font-weight:600}
-.liaisons [aria-pressed=true]{background:var(--blanc);box-shadow:var(--ombre)}
+.liaisons span,.liaisons small{display:block;line-height:1.25}
+.liaisons small{font-size:12px;font-weight:500}
+.liaisons [aria-pressed=true]{background:var(--vert);color:#fff}
+.liaisons [aria-pressed=true]:hover{background:#186340}
+#sansLiaison{font-size:15px;color:var(--texte2)}
+#sansLiaison .ios{display:grid;gap:12px}
+#sansLiaison a{color:var(--ebene);font-weight:600}
 .liaisons :disabled{opacity:.5;cursor:default}
 .interrupteur{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
 .interrupteur input{position:absolute;opacity:0;right:0;width:44px;height:28px;margin:0}

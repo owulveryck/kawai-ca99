@@ -5,11 +5,12 @@
 //   surMessage(ev)                 tout message MIDI reçu (notes, pédales, SysEx)
 //   surValeur(m, enLecture)        réglage envoyé par le piano (K.parseIncoming) ; renvoie false s'il est inconnu
 //   surAccuse(id)                  le piano a bien reçu ce réglage
+//   avantCoupure()                 la liaison va être coupée ou remplacée volontairement
 //   journal(sens, octets), status(texte), tele(objet)
 import * as K from './kawai-ca99.js';
 import * as BT from './midi-bluetooth.js';
 
-export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAccuse, journal, status, tele }) {
+export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAccuse, avantCoupure = () => {}, journal, status, tele }) {
   let midi = null, out = null, sansFil = null, appareilBt = null, synced = false, idleTimer = null;
 
   function envoyer(bytes) {
@@ -92,13 +93,21 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
 
   // ---------- Connexion ----------
   // Au clic, à l'ouverture si Chrome a déjà autorisé le MIDI, et avant tout envoi.
-  async function connecter() {
+  // auto : envoi déclenché par un simple réglage. Il ne relie pas un piano que l'on vient de déconnecter.
+  let coupe = false;
+  const usbDisponible = !!navigator.requestMIDIAccess, bluetoothDisponible = BT.disponible();
+  async function connecter({ auto = false } = {}) {
     if (out) return true;
+    if (auto && (coupe || (!usbDisponible && !appareilBt))) return false;
     if (appareilBt) return relierBluetooth(); // la liaison Bluetooth est tombée : on la reprend
     return connecterUsb();
   }
   async function connecterUsb() {
-    if (!navigator.requestMIDIAccess) { status('Web MIDI indisponible : ouvrez cette page dans Chrome ou Edge.'); return false; }
+    if (!usbDisponible) {
+      status(bluetoothDisponible ? 'Reliez d’abord le piano par Bluetooth, avec « Connecter le piano ».' : 'Ce navigateur ne peut pas se relier au piano. « Connecter le piano », en haut, explique comment faire.');
+      return false;
+    }
+    coupe = false;
     try {
       if (!midi) surEtat('attente');
       midi = midi || await navigator.requestMIDIAccess({ sysex: true });
@@ -129,6 +138,8 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
   let liaisonBt = null; // connexion en cours : connecter() peut être appelé plusieurs fois pendant ce temps
   function relierBluetooth() {
     liaisonBt ??= (async () => {
+      coupe = false;
+      if (out) avantCoupure();
       surBluetooth({ relie: false, occupe: true });
       rendre(); // l'écran du piano, s'il était verrouillé par la liaison USB
       surEtat('attente');
@@ -158,15 +169,14 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
   }
   async function couperBluetooth() {
     const s = sansFil;
-    if (s) rendre();
-    appareilBt = null;
     if (!s) return;
+    avantCoupure(); rendre();
     sansFil = out = null; clearTimeout(idleTimer); setSynced(false);
     surBluetooth({ relie: false, occupe: false });
     await s.fermer();
   }
   async function basculerBluetooth() {
-    if (sansFil) { await couperBluetooth(); return status('Bluetooth déconnecté.'); }
+    if (sansFil) { coupe = true; await couperBluetooth(); return status(DECONNECTE); } // l'appareil reste connu : une lecture ou un envoi le relie
     try { appareilBt = await BT.choisirPiano(); } catch (e) {
       if (e.name !== 'NotFoundError') status('Bluetooth indisponible : ' + e.message);
       return; // fenêtre fermée sans choix : la liaison USB éventuelle reste
@@ -174,16 +184,26 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
     relierBluetooth();
   }
 
-  // Choisir le câble : le Bluetooth, relié ou perdu, est abandonné.
-  async function choisirUsb() {
-    if (liaisonBt) return false;
+  // Le câble : un clic relie (le Bluetooth, relié ou perdu, est alors abandonné), un autre délie.
+  const DECONNECTE = 'Piano déconnecté. Vos réglages restent affichés ici.';
+  async function basculerUsb() {
+    if (liaisonBt) return;
+    if (out && !sansFil) {
+      avantCoupure(); rendre();
+      coupe = true; midi.onstatechange = null;
+      for (const x of midi.inputs.values()) x.onmidimessage = null;
+      out = null; clearTimeout(idleTimer); setSynced(false);
+      tele({ ev: 'usb', etat: 'delie' });
+      return status(DECONNECTE);
+    }
     await couperBluetooth();
-    return connecterUsb();
+    appareilBt = null;
+    await connecterUsb();
   }
 
   return {
-    connecter, choisirUsb, basculerBluetooth, rendre, synchroniser, envoyer, lireTout,
+    connecter, basculerUsb, basculerBluetooth, rendre, synchroniser, envoyer, lireTout,
     sortie: () => out,
-    bluetoothDisponible: BT.disponible(),
+    usbDisponible, bluetoothDisponible,
   };
 }

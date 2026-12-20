@@ -24,9 +24,9 @@ L'espace Studio enregistre ce qui est joué sur le piano et peut le faire rejoue
 
 ## Bluetooth
 
-Le choix « Bluetooth », dans le panneau du piano (bouton en haut à droite), relie le CA99 sans câble : réglages, enregistrement et lecture passent alors par là, et le câble éventuel est ignoré. Un second clic délie. Si la liaison tombe, elle reprend au prochain réglage, sans refaire le choix du piano ; après un rechargement de la page, il faut le refaire.
+Le choix « Bluetooth », dans le panneau du piano (bouton en haut à droite), relie le CA99 sans câble : réglages, enregistrement et lecture passent alors par là, et le câble éventuel est ignoré. Une fois relié, le bouton passe au vert et indique « Déconnecter » : un second clic délie, en Bluetooth comme en USB. Après cela, un réglage changé ici ne relie pas le piano de lui-même ; « Envoyer au piano », l'écoute ou l'enregistrement le font. Si la liaison tombe, elle reprend au prochain réglage, sans refaire le choix du piano ; après un rechargement de la page, il faut le refaire.
 
-- Chrome ou Edge, sur ChromeOS, Windows, macOS et Android, en HTTPS ou sur localhost. Firefox et Safari (donc l'iPhone et l'iPad) n'ont pas Web Bluetooth : le bouton n'y paraît pas.
+- Chrome ou Edge, sur ChromeOS, Windows, macOS et Android, en HTTPS ou sur localhost. Firefox et Safari (donc l'iPhone et l'iPad) n'ont pas Web Bluetooth : le bouton n'y paraît pas. Sans aucune liaison possible, le panneau l'explique ; sur iPhone et iPad, il propose Bluefy, un navigateur qui ajoute Web Bluetooth (non essayé avec le CA99).
 - Si le piano n'apparaît pas dans la liste, fermer l'application Kawai sur les autres appareils et vérifier que le MIDI Bluetooth est activé dans les réglages du piano.
 - `web/midi-bluetooth.js` code et décode les paquets BLE-MIDI, date les notes avec l'horloge du piano (pour que la latence variable du Bluetooth ne déforme pas une prise) et offre la même interface que la sortie Web MIDI.
 

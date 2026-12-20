@@ -205,5 +205,7 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
 
   maj();
   enr.charger();
-  return { recevoir: enr.recevoir, montrer: maj };
+  // La liaison va être coupée : la lecture s'arrête, et une prise en cours est gardée.
+  const interrompre = () => { if (occupe()) enr.arreter(); else enr.pause(); };
+  return { recevoir: enr.recevoir, montrer: maj, interrompre };
 }
