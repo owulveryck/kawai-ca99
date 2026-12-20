@@ -1,6 +1,6 @@
 // Construit la version statique de l'interface (pour GitHub Pages) dans dist/ :
 //   index.html (marqué <meta name="kawai-statique">), les modules de web/ (réglage, enregistreur,
-//   lissage, partition), data/touch-curves.json,
+//   lissage, partition), verovio/<version>/ (gravure, tools/verovio.mjs), data/touch-curves.json,
 //   presets.json = presets/*.json + presets d'usine Kawai,
 //   kawai-preset-skill.zip = le skill Claude kawai-preset, autonome (avec scripts/kawai-ca99.js).
 // Sans serveur, les presets enregistrés depuis la page vont dans le stockage local du navigateur.
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { validatePreset, FACTORY_VT } from '../web/kawai-ca99.js';
+import { obtenirVerovio, VERSION as VERSION_VEROVIO } from './verovio.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'dist'));
@@ -40,7 +41,7 @@ for (const [avant, apres] of [
 }
 // Modules : chaque import './x.js' devient './x.js?v=<empreinte du module tel que publié>'. Les empreintes
 // se calculent des feuilles vers la racine : un module change d'adresse dès qu'un module qu'il importe change.
-const MODULES = ['kawai-ca99.js', 'midi-fichier.js', 'lissage.js', 'lilypond.js', 'platine.js'];
+const MODULES = ['kawai-ca99.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'platine.js'];
 const publie = {};
 const versionner = (texte, origine) => texte.replace(/from '\.\/([\w-]+\.js)'/g, (m, f) => {
   if (!publie[f]) throw new Error(`${origine} importe ${f}, absent de MODULES ou importé avant d'être publié`);
@@ -52,6 +53,11 @@ for (const f of MODULES) {
   fs.writeFileSync(path.join(OUT, f), texte);
 }
 html = versionner(html, 'web/index.html');
+// Verovio, sous un chemin qui porte sa version (la page l'importe à la demande).
+if (!publie['platine.js'].texte.includes(`VEROVIO = '${VERSION_VEROVIO}'`)) throw new Error(`web/platine.js n'attend pas Verovio ${VERSION_VEROVIO} (tools/verovio.mjs)`);
+const sourceVerovio = await obtenirVerovio();
+fs.mkdirSync(path.join(OUT, 'verovio', VERSION_VEROVIO), { recursive: true });
+for (const f of ['verovio-module.mjs', 'verovio.mjs']) fs.copyFileSync(path.join(sourceVerovio, f), path.join(OUT, 'verovio', VERSION_VEROVIO, f));
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
 fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });

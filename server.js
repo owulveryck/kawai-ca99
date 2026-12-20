@@ -1,6 +1,7 @@
 // Serveur local du réglage Kawai CA99.
 //   http://localhost:8000/       interface de réglage (web/index.html)
 //   http://localhost:8000/lab    Kawai MIDI Lab (journal MIDI brut)
+//   GET  /verovio/<version>/…   Verovio (gravure dans la page), récupéré au premier usage par tools/verovio.mjs
 //   GET  /api/presets            liste des presets : presets/*.json + presets d'usine Kawai
 //   POST /api/presets            enregistre un preset dans presets/<nom>.json
 //   PUT|DELETE /api/enregistrements/<id>.mid   copie sur disque des prises de l'enregistreur (enregistrements/)
@@ -20,7 +21,7 @@ const DIR = __dirname;
 const PRESETS = path.join(DIR, 'presets');
 const LOG = path.join(DIR, 'lab-events.log');
 const PRISES = path.join(DIR, 'enregistrements');
-const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const STATIC = {
   '/': 'web/index.html',
   '/kawai-ca99.js': 'web/kawai-ca99.js',
@@ -28,6 +29,8 @@ const STATIC = {
   '/midi-fichier.js': 'web/midi-fichier.js',
   '/lissage.js': 'web/lissage.js',
   '/lilypond.js': 'web/lilypond.js',
+  '/gravure.js': 'web/gravure.js',
+  '/mei.js': 'web/mei.js',
   '/favicon.svg': 'web/favicon.svg',
   '/apple-touch-icon.png': 'web/apple-touch-icon.png',
   '/lab': 'kawai-midi-lab.html',
@@ -126,6 +129,14 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && /^\/fonts\/[\w.-]+$/.test(url)) {
       const f = path.join(DIR, 'web', url);
       if (fs.existsSync(f)) return send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)] || 'application/octet-stream');
+    }
+    // Verovio (gravure dans la page) : téléchargé au premier usage par tools/verovio.mjs dans vendor/.
+    const vrv = url.match(/^\/verovio\/([\d.]+)\/(verovio(?:-module)?\.mjs)$/);
+    if (req.method === 'GET' && vrv) {
+      const { obtenirVerovio, VERSION } = await import('./tools/verovio.mjs');
+      if (vrv[1] !== VERSION) return send(res, 404, 'introuvable', 'text/plain; charset=utf-8');
+      const f = path.join(await obtenirVerovio(), vrv[2]);
+      return send(res, 200, fs.readFileSync(f), TYPES['.mjs']);
     }
     if (req.method === 'GET' && STATIC[url]) {
       const f = path.join(DIR, STATIC[url]);

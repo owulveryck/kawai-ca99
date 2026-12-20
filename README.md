@@ -24,21 +24,26 @@ La barre en bas de la page enregistre ce qui est joué sur le piano et peut le f
 
 ## Partition
 
-L'action « Mettre en partition », dans la liste des enregistrements, transforme une prise en partition LilyPond. Le traitement se fait dans la page (`web/lissage.js`, puis `web/lilypond.js`) :
+L'action « Mettre en partition », dans la liste des enregistrements, transforme une prise en partition, montrée aussitôt et téléchargeable en LilyPond (`.ly`) ou en MEI (`.mei`, que lisent aussi MuseScore et Sibelius). Le traitement se fait dans la page : `web/lissage.js`, puis `web/gravure.js` (mise en page commune), puis `web/lilypond.js` ou `web/mei.js`.
 
 1. **Nettoyage** : les notes muettes (vélocité infime, touche effleurée) et les accrocs trop brefs sont écartés.
 2. **Accords** : des attaques séparées de quelques dizaines de millisecondes forment un seul accord.
 3. **Pulsation et mesure** : le tatum (souvent la croche) est suivi au fil du morceau, en même temps que la place dans la mesure, par programmation dynamique. Les accents (accords, basses graves, notes longues ou appuyées) attirent les barres de mesure, si bien qu'un ralenti n'ajoute pas de temps. En automatique, le module choisit entre 4/4, 3/4 et 6/8 et peut changer de mesure en cours de morceau. On peut aussi imposer une mesure (`3/4`), ou la suite des mesures dans l'ordre (`3/4 4/4`) : le module ne cherche alors que l'endroit du changement.
 4. **Attaques** : elles sont placées sur la grille du tatum, divisée en 1, 2, 3 (triolets) ou 4.
 5. **Mains, voix et durées** : les mains sont partagées dynamiquement. Une note tenue pendant que la main joue autre chose forme une seconde voix, et une main gauche libre reprend les accords tenus. Une note qui s'arrête un peu avant la suivante, ou qui déborde dessus, s'y raccorde : pas de croche en trop ni de soupir parasite.
-6. **Écriture** : armure, sensible du mineur, durées coupées aux barres et aux temps puis liées, triolets, clés et 8va selon le registre.
+6. **Écriture** : armure, sensible du mineur, durées coupées aux barres et aux temps puis liées, triolets, clés et 8va selon le registre. Pour le MEI s'y ajoutent les altérations accidentelles, mesure par mesure, et les ligatures par temps.
 
-Le `.ly` se télécharge partout. Avec `node server.js` et LilyPond installé (`sudo apt install lilypond`), la page montre aussi l'aperçu gravé et propose le PDF. Le serveur refait le `.ly` à partir de la prise et n'accepte jamais de `.ly` venu du navigateur, car LilyPond exécute le code Scheme qu'un `.ly` peut contenir.
+Deux moteurs de gravure :
+
+- **Verovio**, partout, GitHub Pages compris. C'est un graveur compilé en WebAssembly (LGPL-3.0) qui grave le MEI dans la page, en une fraction de seconde. Il n'est chargé (~8 Mo) qu'à la première partition. `node tools/verovio.mjs` le récupère dans `vendor/` (paquet npm à version figée, empreinte vérifiée) ; `server.js` le fait au premier usage, et `tools/build-static.mjs` le copie dans `dist/`.
+- **LilyPond**, avec `node server.js` et LilyPond installé (`sudo apt install lilypond`) : gravure plus soignée, plus lente (quelques secondes), et PDF. Le serveur refait le `.ly` à partir de la prise et n'accepte jamais de `.ly` venu du navigateur, car LilyPond exécute le code Scheme qu'un `.ly` peut contenir.
+
+LilyPond lui-même n'existe pas en WebAssembly, en dehors d'essais qui émulent tout un système Linux dans la page.
 
 En ligne de commande :
 
 ```sh
-node tools/partition.mjs prise.mid --mesure "3/4 4/4" --pdf    # options : --tonalite "des majeur", --tatum 8, --hesitation 2, --partage 60
+node tools/partition.mjs prise.mid --mesure "3/4 4/4" --pdf    # options : --mei, --tonalite "des majeur", --tatum 8, --hesitation 2, --partage 60
 node tools/verifier.mjs morceau.midi                            # justesse du lissage sur un MIDI produit par LilyPond
 ```
 
@@ -48,7 +53,7 @@ Limites : sans métronome, une hésitation (un temps qui s'étire bien au-delà 
 
 ## Version statique (GitHub Pages)
 
-`node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
+`node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. La partition y est gravée par Verovio, que la construction télécharge (accès au registre npm nécessaire). Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
 
 Lien de partage : `https://<utilisateur>.github.io/<dépôt>/?preset=<adresse d'un gist>` ouvre la page avec ce preset chargé. Un gist peut contenir plusieurs presets (un par fichier `.json`, ou un fichier qui contient une liste) : la page les propose au choix, et `…#file-<nom>-json` désigne directement l'un d'eux. Il n'est envoyé au piano qu'avec « Appliquer au piano ».
 

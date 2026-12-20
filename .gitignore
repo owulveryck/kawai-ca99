@@ -11,3 +11,5 @@ dist/
 enregistrements/
 # Enregistrements de test pour le lissage : personnels
 testdata/
+# Verovio (node tools/verovio.mjs) : paquet npm figé, récupéré à la demande
+vendor/

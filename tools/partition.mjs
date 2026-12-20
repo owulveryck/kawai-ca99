@@ -9,15 +9,17 @@
 //   --souplesse 12       pénalité des écarts de tempo
 //   --titre "…"          titre (par défaut : celui de la prise)
 //   --pdf | --png        compile avec lilypond
+//   --mei                écrit aussi la partition en MEI (Verovio, MuseScore…), à côté du .ly
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { lireSmf } from '../web/midi-fichier.js';
 import { lisser } from '../web/lissage.js';
 import { versLilypond } from '../web/lilypond.js';
+import { versMei } from '../web/mei.js';
 
 const args = process.argv.slice(2);
-const entree = args.find((a, i) => !a.startsWith('-') && !(i > 0 && args[i - 1].startsWith('-') && !['--pdf', '--png'].includes(args[i - 1])));
+const entree = args.find((a, i) => !a.startsWith('-') && !(i > 0 && args[i - 1].startsWith('-') && !['--pdf', '--png', '--mei'].includes(args[i - 1])));
 if (!entree) { console.error('Usage : node tools/partition.mjs prise.mid [-o sortie.ly] [--mesure 3/4] [--tatum 8] [--tonalite "es mineur"] [--partage 60] [--pdf|--png]'); process.exit(1); }
 const opt = (nom) => { const i = args.indexOf(nom); return i >= 0 ? args[i + 1] : undefined; };
 
@@ -33,6 +35,7 @@ const partition = lisser(lu.evenements, options);
 const ly = versLilypond(partition, { titre: opt('--titre') ?? lu.titre ?? '' });
 const sortie = opt('-o') || entree.replace(/\.midi?$/i, '') + '.ly';
 fs.writeFileSync(sortie, ly);
+if (args.includes('--mei')) fs.writeFileSync(sortie.replace(/\.ly$/, '') + '.mei', versMei(partition, { titre: opt('--titre') ?? lu.titre ?? '' }));
 
 const { stats, mesures, tonalite, tempo, valeur, tatumMs, T } = partition;
 const chiffrages = mesures.reduce((acc, m, i) => { const c = `${m.num}/${m.den}`; if (!acc.length || acc[acc.length - 1].c !== c) acc.push({ c, i: i + 1 }); return acc; }, []);

@@ -8,6 +8,9 @@
 import { ecrireSmf, lireSmf, notesDe } from './midi-fichier.js';
 import { lisser } from './lissage.js';
 import { versLilypond, orthographe } from './lilypond.js';
+import { versMei } from './mei.js';
+// Verovio (WebAssembly, ~8 Mo) n'est chargé qu'à la première partition ; tools/verovio.mjs le récupère.
+export const VEROVIO = '6.5.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slugify = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'prise';
@@ -74,6 +77,7 @@ div.pl-choisir{cursor:default}
 .pl-tiroir footer p{flex:1 1 200px;font:400 13.5px/1.4 var(--texte);color:var(--gris);margin:0}
 .pl-partition{width:min(1040px,calc(100vw - 24px));height:calc(100vh - 32px);max-height:none;padding:0;border:0;border-radius:18px;background:var(--fiche);color:var(--ebene);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
 .pl-partition[open]{display:flex;flex-direction:column}
+.pl-partition [hidden]{display:none!important}
 .pl-partition::backdrop{background:rgba(20,24,28,.5)}
 .pl-partition header{display:flex;align-items:flex-start;gap:16px;padding:18px 22px 12px}
 .pl-partition header div{flex:1}
@@ -468,8 +472,9 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
 
   charger();
   // ---------- Partition ----------
-  // Lissage et texte LilyPond dans la page ; gravure (aperçu, PDF) par server.js, qui refait le .ly
-  // lui-même à partir de la prise. Les options choisies sont gardées avec la prise.
+  // Lissage, texte LilyPond et MEI dans la page. Aperçu gravé par Verovio dans la page (partout, GitHub
+  // Pages compris), ou par LilyPond via server.js, qui refait le .ly lui-même à partir de la prise
+  // (et fournit le PDF). Les options choisies sont gardées avec la prise, le moteur dans le navigateur.
   const TONALITES = [['', 'Automatique'],
     ...[['c', 'do'], ['des', 'ré♭'], ['d', 'ré'], ['es', 'mi♭'], ['e', 'mi'], ['f', 'fa'], ['fis', 'fa♯'], ['ges', 'sol♭'], ['g', 'sol'], ['as', 'la♭'], ['a', 'la'], ['bes', 'si♭'], ['b', 'si']].map(([ly, fr]) => [`${ly} majeur`, `${fr} majeur`]),
     ...[['c', 'do'], ['cis', 'do♯'], ['d', 'ré'], ['es', 'mi♭'], ['e', 'mi'], ['f', 'fa'], ['fis', 'fa♯'], ['g', 'sol'], ['gis', 'sol♯'], ['a', 'la'], ['bes', 'si♭'], ['b', 'si']].map(([ly, fr]) => [`${ly} mineur`, `${fr} mineur`])];
@@ -483,7 +488,8 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
       <label>Tonalité<select name="tonalite">${TONALITES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
       <label>Plus petite valeur régulière<select name="tatum"><option value="">Automatique</option><option value="4">noire</option><option value="8">croche</option><option value="16">double croche</option></select></label>
       <label class="case"><input type="checkbox" name="hesitation">Tolérer les hésitations</label>
-      <div class="pousse"><button class="btn plein" type="submit">Recalculer</button><button class="btn" type="button" id="plLy">${ICONES.telecharger}.ly</button><button class="btn" type="button" id="plPdf"${serveur ? '' : ' hidden'}>${ICONES.telecharger}PDF</button></div>
+      <label${serveur ? '' : ' hidden'}>Gravure<select name="moteur"><option value="verovio">Verovio, dans la page</option><option value="lilypond">LilyPond, par le serveur</option></select></label>
+      <div class="pousse"><button class="btn plein" type="submit">Recalculer</button><button class="btn" type="button" id="plLy" title="Texte LilyPond, à graver avec LilyPond ou Frescobaldi">${ICONES.telecharger}.ly</button><button class="btn" type="button" id="plMei" title="MEI, lisible par Verovio, MuseScore, Sibelius…">${ICONES.telecharger}.mei</button><button class="btn" type="button" id="plPdf"${serveur ? '' : ' hidden'}>${ICONES.telecharger}PDF</button></div>
     </form>
     <p class="pl-resume" id="plPartResume" aria-live="polite"></p>
     <div class="pl-pages" id="plPages"></div>`;
@@ -513,6 +519,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
     enCours = { p };
     const f = q('#plPartForm'), o = p.optionsPartition || {};
     f.mesure.value = o.mesure || ''; f.tonalite.value = o.tonalite || ''; f.tatum.value = o.tatum || ''; f.hesitation.checked = !!o.hesitation;
+    f.moteur.value = serveur && localStorage.getItem('partition-moteur') === 'lilypond' ? 'lilypond' : 'verovio';
     q('#plPartNom').textContent = p.nom;
     ouvrirTiroir(false);
     dlg.showModal();
@@ -520,29 +527,50 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   }
   async function calculer() {
     const { p } = enCours, options = optionsDu(q('#plPartForm'));
+    const moteur = serveur ? q('#plPartForm').moteur.value : 'verovio';
+    if (serveur) localStorage.setItem('partition-moteur', moteur);
     q('#plPartResume').textContent = 'Calcul de la partition…';
     q('#plPages').innerHTML = '';
     await new Promise((r) => setTimeout(r, 30)); // laisse le message s'afficher
     let part;
     try {
       part = lisser(lireSmf(p.smf).evenements, options);
-      enCours = { p, options, ly: versLilypond(part, { titre: p.nom }) };
+      enCours = { p, options, ly: versLilypond(part, { titre: p.nom }), mei: versMei(part, { titre: p.nom }) };
     } catch (e) { q('#plPartResume').textContent = 'Partition impossible : ' + e.message; return; }
     q('#plPartResume').innerHTML = resume(part);
     if (JSON.stringify(options) !== JSON.stringify(p.optionsPartition || {})) { const maj = { ...p, optionsPartition: options }; await garder(maj); enCours.p = maj; }
-    tele({ ev: 'partition', options, mesures: part.mesures.length, ecartMoyen: Math.round(part.stats.ecartMoyen * 1000) / 1000 });
-    if (!serveur) {
-      q('#plPages').innerHTML = '<p class="pl-vide">L’aperçu demande LilyPond, que la page ne peut pas lancer d’ici. Téléchargez le fichier .ly et gravez-le avec LilyPond ou Frescobaldi (lilypond.org) ; avec <code>node server.js</code> et LilyPond installé, l’aperçu s’affiche ici.</p>';
-      return;
-    }
+    tele({ ev: 'partition', moteur, options, mesures: part.mesures.length, ecartMoyen: Math.round(part.stats.ecartMoyen * 1000) / 1000 });
+    if (moteur === 'verovio') return graverVerovio(enCours.mei);
     q('#plPages').innerHTML = '<p class="pl-vide">Gravure par LilyPond…</p>';
     try {
       const r = await graver('svg');
-      const { pages } = await r.json();
-      urls.forEach(URL.revokeObjectURL);
-      urls = pages.map((svg) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
-      q('#plPages').innerHTML = urls.map((u, i) => `<img src="${u}" alt="Page ${i + 1} de la partition">`).join('');
+      afficherPages((await r.json()).pages);
     } catch (e) { q('#plPages').innerHTML = `<p class="pl-vide">Gravure impossible : ${esc(e.message)}</p>`; }
+  }
+  // Verovio : une seule longue page à la largeur de la fenêtre, montrée en image (SVG).
+  let verovio = null;
+  function chargerVerovio() {
+    verovio ??= Promise.all([import(`./verovio/${VEROVIO}/verovio-module.mjs`), import(`./verovio/${VEROVIO}/verovio.mjs`)])
+      .then(async ([{ default: creerModule }, { VerovioToolkit }]) => new VerovioToolkit(await creerModule()))
+      .catch((e) => { verovio = null; throw e; });
+    return verovio;
+  }
+  function afficherPages(svgs) {
+    urls.forEach(URL.revokeObjectURL);
+    urls = svgs.map((svg) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
+    q('#plPages').innerHTML = urls.map((u, i) => `<img src="${u}" alt="${urls.length > 1 ? `Page ${i + 1} de la partition` : 'Partition'}">`).join('');
+  }
+  async function graverVerovio(mei) {
+    if (!verovio) q('#plPages').innerHTML = '<p class="pl-vide">Chargement de Verovio…</p>';
+    try {
+      const tk = await chargerVerovio();
+      const largeur = Math.min(q('#plPages').clientWidth - 44, 820), echelle = largeur < 560 ? 30 : 40;
+      tk.setOptions({ scale: echelle, pageWidth: Math.round((largeur * 100) / echelle), pageHeight: 60000, adjustPageHeight: true, pageMarginTop: 40, pageMarginBottom: 40, pageMarginLeft: 40, pageMarginRight: 40, footer: 'none', header: 'auto' });
+      if (!tk.loadData(mei)) throw new Error('MEI refusé');
+      afficherPages(Array.from({ length: tk.getPageCount() }, (_, i) => tk.renderToSVG(i + 1)));
+    } catch (e) {
+      q('#plPages').innerHTML = `<p class="pl-vide">Gravure par Verovio impossible : ${esc(e.message || String(e))}. Le fichier .ly ou .mei reste téléchargeable.</p>`;
+    }
   }
   async function graver(format) {
     const { p, options } = enCours;
@@ -554,6 +582,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   const telechargerBlob = (blob, nom) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   q('#plPartForm').onsubmit = (e) => { e.preventDefault(); calculer(); };
   q('#plLy').onclick = () => { if (enCours?.ly) { telechargerBlob(new Blob([enCours.ly], { type: 'text/x-lilypond' }), slugify(enCours.p.nom) + '.ly'); status('Partition exportée en LilyPond.'); } };
+  q('#plMei').onclick = () => { if (enCours?.mei) { telechargerBlob(new Blob([enCours.mei], { type: 'application/mei+xml' }), slugify(enCours.p.nom) + '.mei'); status('Partition exportée en MEI.'); } };
   q('#plPdf').onclick = async () => {
     if (!enCours?.ly) return;
     q('#plPdf').disabled = true;
