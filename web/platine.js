@@ -21,6 +21,7 @@ const ICONES = {
   stop: ico('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>'),
   liste: ico('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
   telecharger: ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+  imprimer: ico('<path d="M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z"/>'),
   renommer: ico('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
   supprimer: ico('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
   ouvrir: ico('<path d="M4 19V5h6l2 2h8v12z"/>'),
@@ -489,7 +490,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
       <label>Plus petite valeur régulière<select name="tatum"><option value="">Automatique</option><option value="4">noire</option><option value="8">croche</option><option value="16">double croche</option></select></label>
       <label class="case"><input type="checkbox" name="hesitation">Tolérer les hésitations</label>
       <label${serveur ? '' : ' hidden'}>Gravure<select name="moteur"><option value="verovio">Verovio, dans la page</option><option value="lilypond">LilyPond, par le serveur</option></select></label>
-      <div class="pousse"><button class="btn plein" type="submit">Recalculer</button><button class="btn" type="button" id="plLy" title="Texte LilyPond, à graver avec LilyPond ou Frescobaldi">${ICONES.telecharger}.ly</button><button class="btn" type="button" id="plMei" title="MEI, lisible par Verovio, MuseScore, Sibelius…">${ICONES.telecharger}.mei</button><button class="btn" type="button" id="plPdf"${serveur ? '' : ' hidden'}>${ICONES.telecharger}PDF</button></div>
+      <div class="pousse"><button class="btn plein" type="submit">Recalculer</button><button class="btn" type="button" id="plLy" title="Texte LilyPond, à graver avec LilyPond ou Frescobaldi">${ICONES.telecharger}.ly</button><button class="btn" type="button" id="plMei" title="MEI, lisible par Verovio, MuseScore, Sibelius…">${ICONES.telecharger}.mei</button><button class="btn" type="button" id="plImprimer" title="Partition au format A4 gravée par Verovio ; « Enregistrer au format PDF » dans la fenêtre d’impression">${ICONES.imprimer}Imprimer / PDF</button><button class="btn" type="button" id="plPdf" title="PDF gravé par LilyPond" hidden>${ICONES.telecharger}PDF</button></div>
     </form>
     <p class="pl-resume" id="plPartResume" aria-live="polite"></p>
     <div class="pl-pages" id="plPages"></div>`;
@@ -520,6 +521,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
     const f = q('#plPartForm'), o = p.optionsPartition || {};
     f.mesure.value = o.mesure || ''; f.tonalite.value = o.tonalite || ''; f.tatum.value = o.tatum || ''; f.hesitation.checked = !!o.hesitation;
     f.moteur.value = serveur && localStorage.getItem('partition-moteur') === 'lilypond' ? 'lilypond' : 'verovio';
+    boutonsMoteur();
     q('#plPartNom').textContent = p.nom;
     ouvrirTiroir(false);
     dlg.showModal();
@@ -583,6 +585,46 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   q('#plPartForm').onsubmit = (e) => { e.preventDefault(); calculer(); };
   q('#plLy').onclick = () => { if (enCours?.ly) { telechargerBlob(new Blob([enCours.ly], { type: 'text/x-lilypond' }), slugify(enCours.p.nom) + '.ly'); status('Partition exportée en LilyPond.'); } };
   q('#plMei').onclick = () => { if (enCours?.mei) { telechargerBlob(new Blob([enCours.mei], { type: 'application/mei+xml' }), slugify(enCours.p.nom) + '.mei'); status('Partition exportée en MEI.'); } };
+  // PDF : gravé par LilyPond (serveur) avec ce moteur ; sinon l'impression du navigateur, sur des pages
+  // A4 gravées par Verovio, imprimées depuis un cadre caché (la page elle-même ne s'imprime pas).
+  function boutonsMoteur() {
+    const lily = serveur && q('#plPartForm').moteur.value === 'lilypond';
+    q('#plPdf').hidden = !lily; q('#plImprimer').hidden = lily;
+  }
+  q('#plPartForm').moteur.onchange = boutonsMoteur;
+  q('#plImprimer').onclick = async () => {
+    if (!enCours?.mei) return;
+    const bouton = q('#plImprimer');
+    bouton.disabled = true;
+    const images = [];
+    try {
+      const tk = await chargerVerovio();
+      // Pages aux proportions de l'A4 (210 × 297), un peu plus petites que 2100 × 2970 unités pour que
+      // la portée, une fois l'image étirée sur la feuille, soit environ 15 % plus grande.
+      tk.setOptions({ scale: 40, pageWidth: 1830, pageHeight: 2588, adjustPageHeight: false, pageMarginTop: 90, pageMarginBottom: 90, pageMarginLeft: 90, pageMarginRight: 90, justifyVertically: true, footer: 'none', header: 'auto' });
+      if (!tk.loadData(enCours.mei)) throw new Error('MEI refusé');
+      for (let i = 1; i <= tk.getPageCount(); i++) images.push(URL.createObjectURL(new Blob([tk.renderToSVG(i)], { type: 'image/svg+xml' })));
+      const cadre = document.createElement('iframe');
+      cadre.setAttribute('aria-hidden', 'true');
+      cadre.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0';
+      document.body.append(cadre);
+      const doc = cadre.contentDocument;
+      doc.open();
+      doc.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title></title><style>@page{size:A4;margin:0}html,body{margin:0}img{display:block;width:210mm;height:296mm;break-after:page}img:last-child{break-after:auto}</style></head><body></body></html>`);
+      doc.close();
+      doc.title = enCours.p.nom; // nom proposé pour le PDF
+      await Promise.all(images.map((u) => new Promise((ok, ko) => { const img = doc.createElement('img'); img.onload = ok; img.onerror = () => ko(new Error('page illisible')); img.src = u; img.alt = ''; doc.body.append(img); })));
+      const nettoyer = () => { cadre.remove(); images.forEach(URL.revokeObjectURL); };
+      cadre.contentWindow.addEventListener('afterprint', () => setTimeout(nettoyer, 0), { once: true });
+      cadre.contentWindow.focus();
+      cadre.contentWindow.print();
+      setTimeout(nettoyer, 60000); // si afterprint ne vient pas
+    } catch (e) {
+      images.forEach(URL.revokeObjectURL);
+      status('Impression impossible : ' + (e.message || e));
+    } finally { bouton.disabled = false; bouton.focus(); } // le clavier revient à la fenêtre Partition (Échap la ferme)
+    // L'aperçu à l'écran reste celui calculé à sa largeur ; le prochain calcul reprendra ses options.
+  };
   q('#plPdf').onclick = async () => {
     if (!enCours?.ly) return;
     q('#plPdf').disabled = true;

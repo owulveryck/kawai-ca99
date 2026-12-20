@@ -35,8 +35,8 @@ L'action « Mettre en partition », dans la liste des enregistrements, transform
 
 Deux moteurs de gravure :
 
-- **Verovio**, partout, GitHub Pages compris. C'est un graveur compilé en WebAssembly (LGPL-3.0) qui grave le MEI dans la page, en une fraction de seconde. Il n'est chargé (~8 Mo) qu'à la première partition. `node tools/verovio.mjs` le récupère dans `vendor/` (paquet npm à version figée, empreinte vérifiée) ; `server.js` le fait au premier usage, et `tools/build-static.mjs` le copie dans `dist/`.
-- **LilyPond**, avec `node server.js` et LilyPond installé (`sudo apt install lilypond`) : gravure plus soignée, plus lente (quelques secondes), et PDF. Le serveur refait le `.ly` à partir de la prise et n'accepte jamais de `.ly` venu du navigateur, car LilyPond exécute le code Scheme qu'un `.ly` peut contenir.
+- **Verovio**, partout, GitHub Pages compris. C'est un graveur compilé en WebAssembly (LGPL-3.0) qui grave le MEI dans la page, en une fraction de seconde. Il n'est chargé (~8 Mo) qu'à la première partition. « Imprimer / PDF » regrave la partition en pages A4 et ouvre l'impression du navigateur : « Enregistrer au format PDF » en fait un PDF, sans serveur. `node tools/verovio.mjs` le récupère dans `vendor/` (paquet npm à version figée, empreinte vérifiée) ; `server.js` le fait au premier usage, et `tools/build-static.mjs` le copie dans `dist/`.
+- **LilyPond**, avec `node server.js` et LilyPond installé (`sudo apt install lilypond`) : gravure plus soignée, plus lente (quelques secondes), et son propre PDF (bouton « PDF » quand LilyPond est choisi). Le serveur refait le `.ly` à partir de la prise et n'accepte jamais de `.ly` venu du navigateur, car LilyPond exécute le code Scheme qu'un `.ly` peut contenir.
 
 LilyPond lui-même n'existe pas en WebAssembly, en dehors d'essais qui émulent tout un système Linux dans la page.
 
