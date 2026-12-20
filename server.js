@@ -26,6 +26,7 @@ const STATIC = {
   '/': 'web/index.html',
   '/kawai-ca99.js': 'web/kawai-ca99.js',
   '/platine.js': 'web/platine.js',
+  '/midi-bluetooth.js': 'web/midi-bluetooth.js',
   '/midi-fichier.js': 'web/midi-fichier.js',
   '/lissage.js': 'web/lissage.js',
   '/lilypond.js': 'web/lilypond.js',

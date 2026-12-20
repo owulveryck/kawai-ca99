@@ -1,6 +1,6 @@
 # Réglage du Kawai CA99
 
-Pilotage du Kawai CA99 en USB depuis Chrome (Web MIDI) : son, Virtual Technician, réverbération, réglages de la pièce et du casque, et presets.
+Pilotage du Kawai CA99 en USB (Web MIDI) ou par Bluetooth (Web Bluetooth) depuis Chrome : son, Virtual Technician, réverbération, réglages de la pièce et du casque, et presets.
 
 ```sh
 node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
@@ -21,6 +21,14 @@ La barre en bas de la page enregistre ce qui est joué sur le piano et peut le f
 - Les prises sont gardées dans le navigateur (IndexedDB). Avec `node server.js`, chaque prise est aussi copiée dans `enregistrements/<date>.mid` (ignoré par git), pour la retravailler hors de la page.
 - « Enregistrements » : écouter une prise sur le piano, la renommer, la télécharger en `.mid`, la supprimer. « Ouvrir un fichier MIDI… » importe un `.mid` venu d'ailleurs (format 0 ou 1) pour le faire jouer par le piano. Toutes les pistes passent alors sur le canal 1 ; la batterie General MIDI (canal 10) est écartée.
 - Code : `web/platine.js` (composant) et `web/midi-fichier.js` (lecture et écriture des fichiers MIDI, chiffrages et tempos compris ; utilisable aussi depuis Node).
+
+## Bluetooth
+
+Le bouton Bluetooth, à côté de « Connecter le piano », relie le CA99 sans câble : réglages, enregistrement et lecture passent alors par là, et le câble éventuel est ignoré. Un second clic délie. Si la liaison tombe, elle reprend au prochain réglage, sans refaire le choix du piano ; après un rechargement de la page, il faut le refaire.
+
+- Chrome ou Edge, sur ChromeOS, Windows, macOS et Android, en HTTPS ou sur localhost. Firefox et Safari (donc l'iPhone et l'iPad) n'ont pas Web Bluetooth : le bouton n'y paraît pas.
+- Si le piano n'apparaît pas dans la liste, fermer l'application Kawai sur les autres appareils et vérifier que le MIDI Bluetooth est activé dans les réglages du piano.
+- `web/midi-bluetooth.js` code et décode les paquets BLE-MIDI, date les notes avec l'horloge du piano (pour que la latence variable du Bluetooth ne déforme pas une prise) et offre la même interface que la sortie Web MIDI.
 
 ## Partition
 

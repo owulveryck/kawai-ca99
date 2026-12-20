@@ -54,6 +54,12 @@ button,select,input,textarea{font:inherit;color:inherit}
 .connexion[data-etat=absent]:hover{background:#FBF4E8}
 @keyframes tourne{to{transform:rotate(360deg)}}
 @keyframes pouls{0%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}70%{box-shadow:0 0 0 7px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+.bt{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--trait);background:var(--blanc);color:var(--ebene);cursor:pointer}
+.bt[hidden]{display:none}
+.bt:hover{border-color:#AEB7C0}
+.bt[aria-pressed=true]{background:var(--vert);border-color:var(--vert);color:#fff}
+.bt:disabled{opacity:.5;cursor:default}
+.bt svg{width:20px;height:20px}
 .rendre{border:0;background:none;color:var(--gris);font-size:14.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:6px}
 .rendre:hover{color:var(--ebene)}
 
@@ -245,6 +251,7 @@ select.ctrl,.ctrl select{min-height:44px;padding:0 12px;border-radius:10px;borde
   <div class="etat">
     <button class="rendre" id="rendre" hidden title="Déverrouille l’écran du piano ; vos réglages restent en place">Rendre la main au piano</button>
     <button class="connexion" id="connecter" data-etat="off"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano</span></button>
+    <button class="bt" id="bluetooth" hidden aria-pressed="false" title="Relier le CA99 par Bluetooth, sans câble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 7.5l11 9L12 21V3l5.5 4.5-11 9"/></svg><span class="sr">Bluetooth</span></button>
   </div>
 </header>
 <div id="statut" role="status" aria-live="polite"></div>
@@ -329,6 +336,7 @@ addEventListener('unhandledrejection', (e) => fetch('/log', { method: 'POST', bo
 <script type="module">
 import * as K from './kawai-ca99.js';
 import { creerPlatine } from './platine.js';
+import * as BT from './midi-bluetooth.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -342,7 +350,7 @@ let KAWAI_DEFAULT = null;
 const state = { sound: 'SK-EX Concert', vt: {}, system: {}, reverb: { on: true, type: 'Small Hall', depth: 38 } };
 const store = (p) => (p.system ? state.system : state.vt);
 let currentPreset = null;
-let midi = null, out = null, synced = false, idleTimer = null;
+let midi = null, out = null, sansFil = null, appareilBt = null, synced = false, idleTimer = null;
 let platine = null; // enregistreur (web/platine.js), créé une fois les fonctions MIDI définies
 
 // ---------- Thèmes ----------
@@ -912,7 +920,7 @@ function release() {
 }
 // Bouton de connexion : off, attente, on (relié), sync (écran du piano verrouillé), absent (aucun piano trouvé).
 const CONNEXION = {
-  off: ['Connecter le piano', 'Relier le CA99 en USB, puis cliquer ici'],
+  off: ['Connecter le piano', 'Relier le CA99 en USB, puis cliquer ici ; sans câble, utiliser le bouton Bluetooth'],
   attente: ['Connexion…', 'Recherche du piano'],
   on: ['Piano connecté', 'Le CA99 est relié et prêt'],
   sync: ['Piano connecté', 'Le CA99 est relié ; son écran est verrouillé pendant les réglages'],
@@ -988,11 +996,16 @@ function clearAcks() { document.querySelectorAll('.ack').forEach((a) => { a.clas
 // Connexion : au clic, à l'ouverture si Chrome a déjà autorisé le MIDI, et avant tout envoi.
 async function connect() {
   if (out) return true;
+  if (appareilBt) return relierBluetooth(); // la liaison Bluetooth est tombée : on la reprend
+  return connecterUsb();
+}
+async function connecterUsb() {
   if (!navigator.requestMIDIAccess) { status('Web MIDI indisponible : ouvrez cette page dans Chrome ou Edge.'); return false; }
   try {
     if (!midi) setConn('attente');
     midi = midi || await navigator.requestMIDIAccess({ sysex: true });
     const pick = () => {
+      if (appareilBt) return; // en Bluetooth, le câble branché en plus ne compte pas (notes en double)
       const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
       const isKawai = (p) => /kawai/i.test(p.manufacturer + ' ' + p.name);
       const i = ins.find(isKawai), o = outs.find(isKawai);
@@ -1014,6 +1027,54 @@ async function connect() {
   return !!out;
 }
 $('connecter').onclick = connect;
+
+// Bluetooth : même interface que la sortie Web MIDI (web/midi-bluetooth.js). Un clic relie, un autre délie.
+let liaisonBt = null; // connexion en cours : connect() peut être appelé plusieurs fois pendant ce temps
+function relierBluetooth() {
+  liaisonBt ??= (async () => {
+    const bt = $('bluetooth');
+    bt.disabled = true;
+    release(); // l'écran du piano, s'il était verrouillé par la liaison USB
+    setConn('attente');
+    try {
+      for (const x of midi ? midi.inputs.values() : []) x.onmidimessage = null;
+      out = null; synced = false; clearTimeout(idleTimer);
+      sansFil = await BT.ouvrirPiano(appareilBt, {
+        surMessage: onMessage,
+        surPerte: () => {
+          sansFil = out = null; clearTimeout(idleTimer); setSynced(false); setConn('absent'); bt.setAttribute('aria-pressed', 'false');
+          status('Liaison Bluetooth perdue. Cliquez sur « Aucun piano détecté » pour la reprendre, ou touchez un réglage.');
+          tele({ ev: 'bluetooth', etat: 'perdu' });
+        },
+        surErreur: (e) => { status('Envoi Bluetooth impossible : ' + e.message); tele({ ev: 'bluetooth', etat: 'erreur', message: e.message }); },
+      });
+      out = sansFil; setSynced(false); bt.setAttribute('aria-pressed', 'true');
+      status(`Connecté à ${out.name} par Bluetooth. Les changements partent dès que vous touchez un réglage.`);
+      tele({ ev: 'bluetooth', etat: 'relie' });
+    } catch (e) {
+      appareilBt = null; setConn('absent');
+      status(`Connexion Bluetooth impossible (${e.message}). Fermez l’application Kawai sur vos autres appareils, puis réessayez.`);
+      tele({ ev: 'bluetooth', etat: 'echec', message: e.name + ' ' + e.message });
+    } finally { bt.disabled = false; liaisonBt = null; }
+    return !!out;
+  })();
+  return liaisonBt;
+}
+$('bluetooth').hidden = !BT.disponible();
+$('bluetooth').onclick = async () => {
+  if (sansFil) {
+    const s = sansFil;
+    release(); sansFil = out = appareilBt = null; clearTimeout(idleTimer); setSynced(false);
+    $('bluetooth').setAttribute('aria-pressed', 'false');
+    await s.fermer();
+    return status('Bluetooth déconnecté.');
+  }
+  try { appareilBt = await BT.choisirPiano(); } catch (e) {
+    if (e.name !== 'NotFoundError') status('Bluetooth indisponible : ' + e.message);
+    return; // fenêtre fermée sans choix : la liaison USB éventuelle reste
+  }
+  relierBluetooth();
+};
 $('rendre').onclick = release;
 
 $('toutEnvoyer').onclick = async () => {
