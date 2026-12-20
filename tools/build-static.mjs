@@ -1,5 +1,6 @@
 // Construit la version statique de l'interface (pour GitHub Pages) dans dist/ :
-//   index.html (marqué <meta name="kawai-statique">), kawai-ca99.js, data/touch-curves.json,
+//   index.html (marqué <meta name="kawai-statique">), kawai-ca99.js, platine.js et midi-fichier.js
+//   (l'enregistreur), data/touch-curves.json,
 //   presets.json = presets/*.json + presets d'usine Kawai,
 //   kawai-preset-skill.zip = le skill Claude kawai-preset, autonome (avec scripts/kawai-ca99.js).
 // Sans serveur, les presets enregistrés depuis la page vont dans le stockage local du navigateur.
@@ -24,6 +25,8 @@ fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
 const empreinte = (...fichiers) => crypto.createHash('sha256').update(fichiers.map((f) => fs.readFileSync(path.join(ROOT, f))).join('\0')).digest('hex').slice(0, 10);
 const v = {
   module: empreinte('web/kawai-ca99.js'),
+  midiFichier: empreinte('web/midi-fichier.js'),
+  platine: empreinte('web/platine.js', 'web/midi-fichier.js'),
   courbes: empreinte('data/touch-curves.json'),
   presets: empreinte('data/kawai-vt-presets.json', ...fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => 'presets/' + f)),
   polices: empreinte('web/fonts/fonts.css'),
@@ -32,6 +35,7 @@ let html = r('web/index.html');
 for (const [avant, apres] of [
   ['<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="kawai-statique" content="1">'],
   ["from './kawai-ca99.js'", `from './kawai-ca99.js?v=${v.module}'`],
+  ["from './platine.js'", `from './platine.js?v=${v.platine}'`],
   ["fetch('data/touch-curves.json')", `fetch('data/touch-curves.json?v=${v.courbes}')`],
   ["fetch('presets.json')", `fetch('presets.json?v=${v.presets}')`],
   ['href="fonts/fonts.css"', `href="fonts/fonts.css?v=${v.polices}"`],
@@ -41,6 +45,10 @@ for (const [avant, apres] of [
 }
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'web/kawai-ca99.js'), path.join(OUT, 'kawai-ca99.js'));
+fs.copyFileSync(path.join(ROOT, 'web/midi-fichier.js'), path.join(OUT, 'midi-fichier.js'));
+const platine = r('web/platine.js');
+if (platine.split("from './midi-fichier.js'").length !== 2) throw new Error("web/platine.js : l'import de midi-fichier.js doit apparaître exactement une fois");
+fs.writeFileSync(path.join(OUT, 'platine.js'), platine.replace("from './midi-fichier.js'", `from './midi-fichier.js?v=${v.midiFichier}'`));
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
 fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });
 for (const f of ['favicon.svg', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));

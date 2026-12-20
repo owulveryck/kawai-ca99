@@ -7,3 +7,7 @@ lab-events.log
 node_modules/
 # Version statique (node tools/build-static.mjs)
 dist/
+# Prises de l'enregistreur (copie disque faite par server.js) : personnelles
+enregistrements/
+# Enregistrements de test pour le lissage : personnels
+testdata/

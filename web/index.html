@@ -28,7 +28,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html{background:var(--fiche);color:var(--ebene)}
-body{margin:0;font:16px/1.5 var(--ui);font-variant-numeric:tabular-nums}
+body{margin:0;font:16px/1.5 var(--ui);font-variant-numeric:tabular-nums;padding-bottom:var(--platine-h,0px)}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--feutre);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -58,7 +58,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .rendre:hover{color:var(--ebene)}
 
 /* Notification : les messages d'état passent en bas de l'écran */
-#statut{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);max-width:min(560px,calc(100vw - 32px));padding:12px 18px;border-radius:12px;background:var(--ebene);color:#fff;font-size:15px;line-height:1.4;box-shadow:0 12px 32px -8px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20}
+#statut{position:fixed;left:50%;bottom:calc(var(--platine-h,0px) + 16px);transform:translate(-50%,16px);max-width:min(560px,calc(100vw - 32px));padding:12px 18px;border-radius:12px;background:var(--ebene);color:#fff;font-size:15px;line-height:1.4;box-shadow:0 12px 32px -8px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50}
 #statut.visible{opacity:1;transform:translate(-50%,0)}
 
 /* Boutons */
@@ -111,7 +111,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .burger[aria-expanded=true] i::after{transform:translateY(-6px) rotate(-45deg)}
 
 /* Colonne des presets */
-.presets{position:sticky;top:74px;max-height:calc(100vh - 74px);overflow:auto;padding:20px clamp(16px,2vw,24px) 40px;border-right:1px solid var(--trait);transition:padding .3s,visibility .3s}
+.presets{position:sticky;top:74px;max-height:calc(100vh - 74px - var(--platine-h,0px));overflow:auto;padding:20px clamp(16px,2vw,24px) 40px;border-right:1px solid var(--trait);transition:padding .3s,visibility .3s}
 .presets h2{font-size:20px;margin:0 0 4px}
 .presets h3{font-size:15px;font-weight:600;color:var(--gris);margin:20px 0 6px}
 .presets ul{list-style:none;margin:0;padding:0}
@@ -328,6 +328,7 @@ addEventListener('unhandledrejection', (e) => fetch('/log', { method: 'POST', bo
 </script>
 <script type="module">
 import * as K from './kawai-ca99.js';
+import { creerPlatine } from './platine.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -342,6 +343,7 @@ const state = { sound: 'SK-EX Concert', vt: {}, system: {}, reverb: { on: true, 
 const store = (p) => (p.system ? state.system : state.vt);
 let currentPreset = null;
 let midi = null, out = null, synced = false, idleTimer = null;
+let platine = null; // enregistreur (web/platine.js), créé une fois les fonctions MIDI définies
 
 // ---------- Thèmes ----------
 // Les réglages sont regroupés par ce qu'ils changent pour le pianiste, et non par leur place dans le menu du piano.
@@ -929,6 +931,7 @@ function setSynced(v) {
   if (v) status('Piano en mode application : son écran est verrouillé jusqu’à ce que vous lui rendiez la main.');
 }
 function onMessage(ev) {
+  platine?.recevoir(ev); // notes et pédales : l'enregistreur
   const d = Array.from(ev.data);
   if (d[0] !== 0xF0) return;
   log('←', d); tele({ ev: 'midi', dir: 'in', hex: K.hex(d) });
@@ -1240,6 +1243,10 @@ function log(dir, bytes) {
   $('journal').prepend(li);
   while ($('journal').children.length > 200) $('journal').lastChild.remove();
 }
+
+// ---------- Enregistreur ----------
+// Composant à part : il enregistre ce qui est joué, garde les prises en MIDI et les fait rejouer par le piano.
+platine = creerPlatine({ connecter: connect, sortie: () => out, status, tele, serveur: !STATIQUE });
 
 await refreshPresets();
 if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }

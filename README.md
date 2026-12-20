@@ -12,6 +12,16 @@ node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
 - `node tools/preset.mjs params | complete <f> | validate <f> | sysex <f>` : liste des paramètres, preset complété avec les valeurs d'usine, vérification, SysEx. C'est un raccourci vers `.claude/skills/kawai-preset/scripts/preset.mjs`.
 - `.claude/skills/kawai-preset/` : skill Claude pour créer des presets à partir d'une description. Le site le propose en téléchargement (`kawai-preset-skill.zip`, construit par `tools/build-static.mjs`, autonome : il contient l'outil et le module d'encodage). Sur claude.ai, l'importer dans les paramètres, rubrique Skills ; pour Claude Code, le décompresser dans `~/.claude/skills/`.
 
+## Enregistreur
+
+La barre en bas de la page enregistre ce qui est joué sur le piano et peut le faire rejouer par celui-ci.
+
+- « Enregistrer », puis jouer : le chrono part à la première note, et les pédales déjà enfoncées sont reprises. « Arrêter » garde la prise.
+- Format : **fichier MIDI standard** (`.mid`, format 0, 960 ticks par noire, tempo conventionnel de 120 à la noire). On y trouve les notes avec leur vélocité, les pédales (forte, douce, tonale) et le son choisi, aux temps exacts du jeu, sans quantification. La mise en mesure se fera à l'étape de lissage.
+- Les prises sont gardées dans le navigateur (IndexedDB). Avec `node server.js`, chaque prise est aussi copiée dans `enregistrements/<date>.mid` (ignoré par git), pour la retravailler hors de la page.
+- « Enregistrements » : écouter une prise sur le piano, la renommer, la télécharger en `.mid`, la supprimer. « Ouvrir un fichier MIDI… » importe un `.mid` venu d'ailleurs (format 0 ou 1) pour le faire jouer par le piano. Toutes les pistes passent alors sur le canal 1 ; la batterie General MIDI (canal 10) est écartée.
+- Code : `web/platine.js` (composant) et `web/midi-fichier.js` (lecture et écriture des fichiers MIDI, utilisable aussi depuis Node).
+
 ## Version statique (GitHub Pages)
 
 `node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
