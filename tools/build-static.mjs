@@ -28,27 +28,32 @@ const v = {
   courbes: empreinte('data/touch-curves.json'),
   presets: empreinte('data/kawai-vt-presets.json', ...fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => 'presets/' + f)),
   polices: empreinte('web/fonts/fonts.css'),
+  style: empreinte('web/style.css'),
 };
-let html = r('web/index.html');
-for (const [avant, apres] of [
+const remplacer = (texte, origine, paires) => {
+  for (const [avant, apres] of paires) {
+    if (texte.split(avant).length !== 2) throw new Error(`${origine} : « ${avant} » doit apparaître exactement une fois`);
+    texte = texte.replace(avant, apres);
+  }
+  return texte;
+};
+let html = remplacer(r('web/index.html'), 'web/index.html', [
   ['<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="kawai-statique" content="1">'],
-  ["fetch('data/touch-curves.json')", `fetch('data/touch-curves.json?v=${v.courbes}')`],
   ["fetch('presets.json')", `fetch('presets.json?v=${v.presets}')`],
   ['href="fonts/fonts.css"', `href="fonts/fonts.css?v=${v.polices}"`],
-]) {
-  if (html.split(avant).length !== 2) throw new Error(`web/index.html : « ${avant} » doit apparaître exactement une fois`);
-  html = html.replace(avant, apres);
-}
+  ['href="style.css"', `href="style.css?v=${v.style}"`],
+]);
 // Modules : chaque import './x.js' devient './x.js?v=<empreinte du module tel que publié>'. Les empreintes
 // se calculent des feuilles vers la racine : un module change d'adresse dès qu'un module qu'il importe change.
-const MODULES = ['kawai-ca99.js', 'midi-bluetooth.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'platine.js'];
+const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'platine.js'];
 const publie = {};
 const versionner = (texte, origine) => texte.replace(/from '\.\/([\w-]+\.js)'/g, (m, f) => {
   if (!publie[f]) throw new Error(`${origine} importe ${f}, absent de MODULES ou importé avant d'être publié`);
   return `from './${f}?v=${publie[f].v}'`;
 });
 for (const f of MODULES) {
-  const texte = versionner(r('web/' + f), f);
+  let texte = versionner(r('web/' + f), f);
+  if (f === 'etat.js') texte = remplacer(texte, 'web/etat.js', [["fetch('data/touch-curves.json')", `fetch('data/touch-curves.json?v=${v.courbes}')`]]);
   publie[f] = { texte, v: crypto.createHash('sha256').update(texte).digest('hex').slice(0, 10) };
   fs.writeFileSync(path.join(OUT, f), texte);
 }
@@ -61,7 +66,7 @@ for (const f of ['verovio-module.mjs', 'verovio.mjs']) fs.copyFileSync(path.join
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
 fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });
-for (const f of ['favicon.svg', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
+for (const f of ['style.css', 'favicon.svg', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
 
 const mine = fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => {
   const p = JSON.parse(r('presets/' + f));

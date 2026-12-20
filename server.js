@@ -24,6 +24,11 @@ const PRISES = path.join(DIR, 'enregistrements');
 const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const STATIC = {
   '/': 'web/index.html',
+  '/style.css': 'web/style.css',
+  '/outils.js': 'web/outils.js',
+  '/etat.js': 'web/etat.js',
+  '/planches.js': 'web/planches.js',
+  '/piano.js': 'web/piano.js',
   '/kawai-ca99.js': 'web/kawai-ca99.js',
   '/platine.js': 'web/platine.js',
   '/midi-bluetooth.js': 'web/midi-bluetooth.js',

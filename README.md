@@ -73,6 +73,7 @@ Web MIDI exige Chrome (ou Edge) et une page en HTTPS, ce que GitHub Pages fourni
 - Le Virtual Technician n'est accepté qu'après `F0 40 7F 7E 08 02 01 01 F7` (Sync). Le piano répond par `F0 40 7F 7E 04 1E …` et accuse réception de chaque réglage par `F0 40 7F 07 04 1E v1 v2 partie F7`.
 - `F0 40 7F 7E 08 02 01 00 F7` (Async) rend la main au piano ; les réglages sont conservés.
 - Encodages : `web/kawai-ca99.js`.
+- Page : `web/index.html` (structure et interactions), `web/style.css`, `web/etat.js` (valeurs affichées et écarts au réglage d'usine), `web/planches.js` (dessins qui suivent les réglages), `web/piano.js` (liaison USB ou Bluetooth, envoi et lecture), `web/outils.js`. Un nouveau fichier doit être ajouté à `STATIC` dans `server.js` et à `MODULES` dans `tools/build-static.mjs`.
 
 ## Licence et marques
 
