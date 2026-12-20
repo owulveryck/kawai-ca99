@@ -59,6 +59,19 @@ node tools/verifier.mjs morceau.midi                            # justesse du li
 
 Limites : sans métronome, une hésitation (un temps qui s'étire bien au-delà du tempo) peut décaler les barres qui suivent. L'option « Tolérer les hésitations » aide sur une prise hésitante, avec une mesure imposée. Une syncope qui anticipe le temps fort peut attirer la barre à elle.
 
+## Suivi de partition (en cours)
+
+But : une partition en plein écran qui avance d'elle-même pendant le jeu. Seul le suivi existe pour l'instant, pas encore la vue.
+
+`web/suivi.js` cherche, à chaque note jouée, l'endroit le plus plausible d'un morceau connu d'avance (Viterbi en ligne sur les accords de la partition). Fausses notes, oublis, notes en trop et arrêts coûtent un peu sans rien bloquer, et un saut se rattrape en quelques notes. Il donne aussi la mesure à afficher, qui ne recule ou ne saute que si le suivi est sûr. Pour travailler une main, ne lui passer que les notes de sa portée.
+
+```sh
+node tools/eprouver-suivi.mjs morceau.midi              # jeux simulés, avec défauts, dont on connaît la vraie position
+node tools/eprouver-suivi.mjs morceau.midi prise.mid    # parcours d'une vraie prise
+```
+
+Limite : entre deux passages identiques, rien ne permet de trancher après un saut tant que la suite ne diffère pas.
+
 ## Version statique (GitHub Pages)
 
 `node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. La partition y est gravée par Verovio, que la construction télécharge (accès au registre npm nécessaire). Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
