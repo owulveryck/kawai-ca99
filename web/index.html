@@ -49,7 +49,7 @@
   </div>
   <main id="contenu"></main>
 </div>
-<main id="studio" class="espace" hidden><h1 class="sr" id="titreStudio" tabindex="-1">Studio</h1></main>
+<div id="studio" class="espace" hidden></div>
 
 <dialog id="presets" aria-labelledby="titrePresets">
   <div class="feuille">
@@ -105,29 +105,30 @@ import { state, store, defaultsVt } from './etat.js';
 import { creerPiano } from './piano.js';
 import { creerReglages } from './reglages.js';
 import { creerPresets } from './presets.js';
-import { creerPlatine } from './platine.js';
+import { creerStudio } from './studio.js';
 
-let platine = null;         // enregistreur, créé une fois la liaison avec le piano définie
+let studio = null;          // enregistreur et ses vues, créé une fois la liaison avec le piano définie
 let aEnvoyer = false;       // des réglages affichés ne sont pas partis au piano
 
 // ---------- Espaces ----------
 // La page s'ouvre sur les Réglages, puis sur le dernier espace utilisé. L'enregistreur continue quand on change d'espace.
 const CLE_ESPACE = 'kawai-espace';
-let etatPlatine = 'repos';
+let etatStudio = 'repos';
 function choisirEspace(nom, { focus = true } = {}) {
   localStorage.setItem(CLE_ESPACE, nom);
   document.body.dataset.espace = nom;
   for (const b of document.querySelectorAll('[data-espace][type=button]')) { if (b.dataset.espace === nom) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   $('reglages').hidden = nom !== 'reglages'; $('studio').hidden = nom !== 'studio';
   majEnCours(); scrollTo(0, 0);
+  if (nom === 'studio') studio?.montrer();
   if (focus) $(nom === 'studio' ? 'titreStudio' : 'titrePage')?.focus({ preventScroll: true });
 }
 document.querySelector('.espaces').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choisirEspace(b.dataset.espace, { focus: false }); });
 // Dans les Réglages, un rappel de ce que fait l'enregistreur ; il ramène au Studio.
 function majEnCours() {
-  const texte = { attente: 'Prêt à enregistrer', enregistre: 'Enregistrement', lecture: 'Lecture' }[etatPlatine], b = $('enCours');
+  const texte = { attente: 'Prêt à enregistrer', enregistre: 'Enregistrement', lecture: 'Lecture' }[etatStudio], b = $('enCours');
   b.hidden = !texte || document.body.dataset.espace === 'studio';
-  b.dataset.etat = etatPlatine; b.querySelector('.lbl').textContent = texte || ''; b.title = 'Ouvrir le Studio';
+  b.dataset.etat = etatStudio; b.querySelector('.lbl').textContent = texte || ''; b.title = 'Ouvrir le Studio';
 }
 $('enCours').onclick = () => choisirEspace('studio');
 
@@ -192,7 +193,7 @@ const piano = creerPiano({
   status, tele, journal: log,
   surEtat: (etat) => { liaison = etat; majLiaison(); },
   surBluetooth: ({ relie, occupe }) => { sansFil = relie; $('bluetooth').disabled = $('usb').disabled = occupe; majLiaison(); },
-  surMessage: (ev) => platine?.recevoir(ev), // notes et pédales : l'enregistreur
+  surMessage: (ev) => studio?.recevoir(ev), // notes et pédales : l'enregistreur
   surValeur: valeurDuPiano,
   surAccuse: marquerRecu,
 });
@@ -290,9 +291,9 @@ $('tousPresets').onclick = () => presets.ouvrir();
 
 // ---------- Studio ----------
 // L'enregistreur : il enregistre ce qui est joué, garde les prises en MIDI et les fait rejouer par le piano.
-platine = creerPlatine({
+studio = creerStudio({
   hote: $('studio'), connecter: piano.connecter, sortie: piano.sortie, status, tele, serveur: !STATIQUE,
-  surEtat: (etat) => { etatPlatine = etat; majEnCours(); },
+  surEtat: (etat) => { etatStudio = etat; majEnCours(); },
 });
 
 majLiaison();

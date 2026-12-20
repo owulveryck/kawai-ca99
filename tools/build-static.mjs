@@ -45,7 +45,7 @@ let html = remplacer(r('web/index.html'), 'web/index.html', [
 ]);
 // Modules : chaque import './x.js' devient './x.js?v=<empreinte du module tel que publié>'. Les empreintes
 // se calculent des feuilles vers la racine : un module change d'adresse dès qu'un module qu'il importe change.
-const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'reglages.js', 'presets.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'platine.js'];
+const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'reglages.js', 'presets.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'enregistreur.js', 'partition.js', 'studio.js'];
 const publie = {};
 const versionner = (texte, origine) => texte.replace(/from '\.\/([\w-]+\.js)'/g, (m, f) => {
   if (!publie[f]) throw new Error(`${origine} importe ${f}, absent de MODULES ou importé avant d'être publié`);
@@ -60,7 +60,7 @@ for (const f of MODULES) {
 }
 html = versionner(html, 'web/index.html').replaceAll('src="ca99.svg"', `src="ca99.svg?v=${v.ca99}"`);
 // Verovio, sous un chemin qui porte sa version (la page l'importe à la demande).
-if (!publie['platine.js'].texte.includes(`VEROVIO = '${VERSION_VEROVIO}'`)) throw new Error(`web/platine.js n'attend pas Verovio ${VERSION_VEROVIO} (tools/verovio.mjs)`);
+if (!publie['partition.js'].texte.includes(`VEROVIO = '${VERSION_VEROVIO}'`)) throw new Error(`web/partition.js n'attend pas Verovio ${VERSION_VEROVIO} (tools/verovio.mjs)`);
 const sourceVerovio = await obtenirVerovio();
 fs.mkdirSync(path.join(OUT, 'verovio', VERSION_VEROVIO), { recursive: true });
 for (const f of ['verovio-module.mjs', 'verovio.mjs']) fs.copyFileSync(path.join(sourceVerovio, f), path.join(OUT, 'verovio', VERSION_VEROVIO, f));

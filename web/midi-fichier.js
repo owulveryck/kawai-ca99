@@ -1,6 +1,6 @@
 // Fichiers MIDI standard (SMF) : écriture et lecture, sans dépendance.
-// Format d'échange des prises : ce que la platine enregistre, exporte, importe et fait jouer au piano.
-// Module partagé entre la page (web/platine.js) et les outils en ligne de commande (lissage, partition).
+// Format d'échange des prises : ce que l’enregistreur garde, exporte, importe et fait jouer au piano.
+// Module partagé entre la page (web/enregistreur.js, web/partition.js) et les outils en ligne de commande (lissage, partition).
 //
 // Un événement est { t, data } : t en millisecondes depuis le début, data = octets d'un message de canal
 // (note on/off, contrôleur, program change…). Les temps sont ceux du jeu, non quantifiés : la mesure

@@ -19,8 +19,8 @@ L'espace Studio enregistre ce qui est joué sur le piano et peut le faire rejoue
 - « Enregistrer », puis jouer : le chrono part à la première note, et les pédales déjà enfoncées sont reprises. « Arrêter » garde la prise.
 - Format : **fichier MIDI standard** (`.mid`, format 0, 960 ticks par noire, tempo conventionnel de 120 à la noire). On y trouve les notes avec leur vélocité, les pédales (forte, douce, tonale) et le son choisi, aux temps exacts du jeu, sans quantification. La mise en mesure se fera à l'étape de lissage.
 - Les prises sont gardées dans le navigateur (IndexedDB). Avec `node server.js`, chaque prise est aussi copiée dans `enregistrements/<date>.mid` (ignoré par git), pour la retravailler hors de la page.
-- « Enregistrements » : écouter une prise sur le piano, la renommer, la télécharger en `.mid`, la supprimer. « Ouvrir un fichier MIDI… » importe un `.mid` venu d'ailleurs (format 0 ou 1) pour le faire jouer par le piano. Toutes les pistes passent alors sur le canal 1 ; la batterie General MIDI (canal 10) est écartée.
-- Code : `web/platine.js` (composant) et `web/midi-fichier.js` (lecture et écriture des fichiers MIDI, chiffrages et tempos compris ; utilisable aussi depuis Node).
+- « Mes prises » : choisir une prise, puis la faire jouer par le piano (en pause, ou depuis un point du curseur), la renommer, la télécharger en `.mid`, la supprimer. « Ouvrir un fichier MIDI… » importe un `.mid` venu d'ailleurs (format 0 ou 1) pour le faire jouer par le piano. Toutes les pistes passent alors sur le canal 1 ; la batterie General MIDI (canal 10) est écartée.
+- Code : `web/enregistreur.js` (enregistrement, lecture, stockage), `web/studio.js` (la vue : prises, notes au-dessus du clavier, commandes), `web/partition.js` (la vue Partition) et `web/midi-fichier.js` (lecture et écriture des fichiers MIDI, chiffrages et tempos compris ; utilisable aussi depuis Node).
 
 ## Bluetooth
 
@@ -32,7 +32,7 @@ Le choix « Bluetooth », dans le panneau du piano (bouton en haut à droite), r
 
 ## Partition
 
-L'action « Mettre en partition », dans la liste des enregistrements, transforme une prise en partition, montrée aussitôt et téléchargeable en LilyPond (`.ly`) ou en MEI (`.mei`, que lisent aussi MuseScore et Sibelius). Le traitement se fait dans la page : `web/lissage.js`, puis `web/gravure.js` (mise en page commune), puis `web/lilypond.js` ou `web/mei.js`.
+La vue « Partition » du Studio transforme la prise choisie en partition, montrée aussitôt et téléchargeable en LilyPond (`.ly`) ou en MEI (`.mei`, que lisent aussi MuseScore et Sibelius). Le traitement se fait dans la page : `web/lissage.js`, puis `web/gravure.js` (mise en page commune), puis `web/lilypond.js` ou `web/mei.js`.
 
 1. **Nettoyage** : les notes muettes (vélocité infime, touche effleurée) et les accrocs trop brefs sont écartés.
 2. **Accords** : des attaques séparées de quelques dizaines de millisecondes forment un seul accord.
