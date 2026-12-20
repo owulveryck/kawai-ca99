@@ -28,9 +28,8 @@ const SUR = 0.8;          // confiance à partir de laquelle la mesure affichée
 const SUITE = 0.3;        // confiance qui suffit pour passer à la mesure suivante
 const CONFIRMER = 4;      // notes concordantes avant d'afficher un recul ou un saut
 
-// Fichier lu par lireSmf + notes (notesDe) -> instants { t, notes, mesure }, mesures numérotées à partir de 1.
-// On peut ne passer qu'une partie des notes (une main) : les mesures restent celles du morceau.
-export function instantsDe({ chiffrages = [], tempos = [] }, notes) {
+// Repères d'un fichier lu par lireSmf : noires(ms) = position en noires ; mesureDe(noires) = numéro de mesure, à partir de 1.
+export function reperes({ chiffrages = [], tempos = [] }) {
   const tp = tempos.length ? tempos : [{ t: 0, noire: 120 }];
   const noires = (ms) => {
     let n = 0;
@@ -40,16 +39,22 @@ export function instantsDe({ chiffrages = [], tempos = [] }, notes) {
   const ch = (chiffrages.length ? chiffrages : [{ t: 0, num: 4, den: 4 }]).map((c) => ({ u: noires(c.t), lg: (c.num * 4) / c.den }));
   let base = 1;
   ch.forEach((c, i) => { if (i) base += Math.ceil((c.u - ch[i - 1].u) / ch[i - 1].lg - 1e-3); c.base = base; });
-  const mesureEn = (ms) => {
-    const u = noires(ms) + 1e-3;
+  const mesureDe = (n) => {
     let c = ch[0];
-    for (const x of ch) if (x.u <= u) c = x;
-    return c.base + Math.floor((u - c.u) / c.lg);
+    for (const x of ch) if (x.u <= n + 1e-3) c = x;
+    return c.base + Math.floor((n + 1e-3 - c.u) / c.lg);
   };
+  return { noires, mesureDe };
+}
+
+// Fichier lu par lireSmf + notes (notesDe) -> instants { t, notes, mesure }.
+// On peut ne passer qu'une partie des notes (une main) : les mesures restent celles du morceau.
+export function instantsDe(fichier, notes) {
+  const { noires, mesureDe } = reperes(fichier);
   const instants = [];
   for (const n of [...notes].sort((a, b) => a.debut - b.debut)) {
     let d = instants[instants.length - 1];
-    if (!d || n.debut - d.t > MEME_ACCORD_MS) instants.push(d = { t: n.debut, notes: [], mesure: mesureEn(n.debut) });
+    if (!d || n.debut - d.t > MEME_ACCORD_MS) instants.push(d = { t: n.debut, notes: [], mesure: mesureDe(noires(n.debut)) });
     if (!d.notes.includes(n.note)) d.notes.push(n.note);
   }
   return instants;

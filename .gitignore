@@ -13,3 +13,5 @@ enregistrements/
 testdata/
 # Verovio (node tools/verovio.mjs) : paquet npm figé, récupéré à la demande
 vendor/
+# Partitions préparées pour le suivi (tools/preparer.mjs) : personnelles, souvent sous droits
+partitions/
