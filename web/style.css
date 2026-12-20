@@ -301,6 +301,42 @@ body:has(#studio:not([hidden])) #statut{top:84px;bottom:auto}
 .menu div button:hover{background:var(--fiche)}
 .menu div span{display:block;font-size:13px;font-weight:400;color:var(--gris)}
 
+/* Mes partitions, et le lecteur qui suit le jeu */
+#plPartitions{margin-top:26px}
+#plPartitions .ligne{display:flex;align-items:center}
+#plPartitions .ligne [data-id]{flex:1;min-height:60px;padding:8px 12px}
+#plPartitions .retirer{flex:none;width:44px;justify-content:center;padding:0;color:var(--gris);font-size:20px}
+#plPartitions b,#plPartitions i{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plPartitions b{font-weight:600}
+#plPartitions i{font-size:13px;font-style:normal;color:var(--texte2)}
+#plPartitions .aide{padding:4px 12px}
+#plPartitions .importer{justify-content:center;margin-top:12px;border-radius:22px;background:var(--creux)}
+#plPartitions .importer:hover{background:#E0E2E6}
+.aide-partitions{padding:4px 12px;font-size:14px;color:var(--texte2)}
+.aide-partitions summary{min-height:44px;line-height:44px;cursor:pointer}
+.aide-partitions p{margin-bottom:8px}
+.aide-partitions a{color:var(--ebene);font-weight:600}
+body.lit{overflow:hidden}
+.lecteur{position:fixed;inset:0;z-index:30;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--blanc)}
+.lecteur>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--filet)}
+.lecteur>header p{flex:1 1 180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lecteur .ou{color:var(--texte2)}
+.lecteur>header :is(.btn,.vues button,select){font-size:14px}
+.lecteur>header .btn{padding:4px 14px}
+.lecteur .vues button{min-height:38px;padding:0 12px}
+.rec-lecteur{background:var(--feutre);color:#fff}
+.rec-lecteur:hover{background:#8F1D31}
+.rec-lecteur .pastille-rec{width:12px;height:12px}
+.rec-lecteur:is([data-etat=attente],[data-etat=enregistre]) .pastille-rec{border-radius:3px}
+.rec-lecteur[data-etat=attente] .pastille-rec{animation:clignote 1.1s ease-in-out infinite}
+.lecteur .essai{display:grid;gap:6px;margin-top:6px;padding-top:10px;border-top:1px solid var(--filet)}
+.essai select{width:100%}
+.lignes{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;margin:0 14px;overflow:hidden}
+.portee{position:relative;flex:none;cursor:pointer}
+.portee img{position:relative;display:block;width:100%;height:100%;user-select:none}
+.repere{position:absolute;top:0;bottom:0;border-radius:8px;background:#F3E7C4;transition:opacity .3s}
+.repere.doute{opacity:.4}
+
 /* Écrans étroits : les pages deviennent une rangée à faire défiler */
 @media(max-width:900px){
   #reglages,#studio{grid-template-columns:minmax(0,1fr);gap:14px}

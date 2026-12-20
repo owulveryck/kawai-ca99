@@ -270,7 +270,7 @@ export function creerEnregistreur({ connecter, sortie, status, surChange: preven
   addEventListener('beforeunload', (e) => { if (etat === 'enregistre') e.preventDefault(); });
 
   return {
-    charger, recevoir, demarrer, arreter, jouer, pause, chercher, choisir, supprimer, renommer, telecharger, importer, garder, instant, courante, touches,
+    charger, recevoir, demarrer, arreter, jouer, pause, chercher, choisir, supprimer, renommer, telecharger, importer, garder, instant, analyse, courante, touches,
     etat: () => etat, prises: () => prises,
   };
 }

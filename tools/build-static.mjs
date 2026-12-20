@@ -45,7 +45,7 @@ let html = remplacer(r('web/index.html'), 'web/index.html', [
 ]);
 // Modules : chaque import './x.js' devient './x.js?v=<empreinte du module tel que publié>'. Les empreintes
 // se calculent des feuilles vers la racine : un module change d'adresse dès qu'un module qu'il importe change.
-const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'reglages.js', 'presets.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'enregistreur.js', 'partition.js', 'studio.js'];
+const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'reglages.js', 'presets.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'enregistreur.js', 'partition.js', 'suivi.js', 'partition-midi.js', 'lecteur.js', 'studio.js'];
 const publie = {};
 const versionner = (texte, origine) => texte.replace(/from '\.\/([\w-]+\.js)'/g, (m, f) => {
   if (!publie[f]) throw new Error(`${origine} importe ${f}, absent de MODULES ou importé avant d'être publié`);

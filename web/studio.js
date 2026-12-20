@@ -2,6 +2,7 @@
 // La logique est dans web/enregistreur.js, la partition dans web/partition.js.
 import { creerEnregistreur, mmss } from './enregistreur.js';
 import { creerPartition } from './partition.js';
+import { creerLecteur } from './lecteur.js';
 import { esc, fr } from './outils.js';
 
 const ico = (d, plein) => `<svg viewBox="0 0 24 24" fill="${plein ? 'currentColor' : 'none'}" stroke="${plein ? 'none' : 'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -78,6 +79,7 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
       <div id="plListe"></div>
       <button type="button" class="btn" id="plImporter" title="Un fichier .mid venu d’ailleurs se joue aussi sur le piano">Ouvrir un fichier MIDI…</button>
       <input type="file" id="plFichier" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+      <div id="plPartitions"></div>
     </aside>
     <main class="prise">
       <header>
@@ -106,7 +108,8 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
   const $ = (id) => hote.querySelector('#' + id);
   let vue = 'clavier', annonce = null, listeVue = '';
   const enr = creerEnregistreur({ connecter, sortie, status, tele, serveur, surChange: maj });
-  const partition = creerPartition({ hote: $('plPartition'), garder: enr.garder, status, tele, serveur });
+  const partition = creerPartition({ hote: $('plPartition'), garder: enr.garder, suivre: (p, options) => lecteur.suivreMidi(p.smf, { id: `prise-${p.id}`, titre: p.nom, options }), status, tele, serveur });
+  const lecteur = creerLecteur({ hote: $('plPartitions'), connecter, sortie, status, tele, serveur, enr, chargerVerovio: partition.chargerVerovio, surOuvrir: () => { fermerVolet(); if (enr.etat() === 'lecture') enr.pause(); } });
   const occupe = () => enr.etat() === 'attente' || enr.etat() === 'enregistre';
   const visible = () => !hote.hidden;
 
@@ -129,7 +132,7 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
     rec.dataset.etat = etat; rec.querySelector('.lbl').textContent = lbl;
     for (const id of ['plJouer', 'plPosition', 'plRenommer', 'plTelecharger', 'plSupprimer']) $(id).disabled = occ || !p;
     $('plImporter').disabled = $('plOuvrirPrises').disabled = occ;
-    majListe(occ);
+    majListe(occ); lecteur.maj();
     if (visible()) {
       if (vue === 'partition') partition.montrer(p);
       dessiner(); animer();
@@ -207,5 +210,5 @@ export function creerStudio({ hote, connecter, sortie, status, surEtat = () => {
   enr.charger();
   // La liaison va être coupée : la lecture s'arrête, et une prise en cours est gardée.
   const interrompre = () => { if (occupe()) enr.arreter(); else enr.pause(); };
-  return { recevoir: enr.recevoir, montrer: maj, interrompre };
+  return { recevoir: (ev) => { enr.recevoir(ev); lecteur.recevoir(ev); }, montrer: () => { maj(); lecteur.actualiser(); }, interrompre };
 }

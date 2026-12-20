@@ -59,9 +59,17 @@ node tools/verifier.mjs morceau.midi                            # justesse du li
 
 Limites : sans métronome, une hésitation (un temps qui s'étire bien au-delà du tempo) peut décaler les barres qui suivent. L'option « Tolérer les hésitations » aide sur une prise hésitante, avec une mesure imposée. Une syncope qui anticipe le temps fort peut attirer la barre à elle.
 
-## Suivi de partition (en cours)
+## Suivi de partition
 
-But : une partition en plein écran qui avance d'elle-même pendant le jeu. Le suivi et la préparation des partitions existent, pas encore la vue.
+Une partition en plein écran qui avance d'elle-même pendant le jeu : Studio > « Mes partitions ». Trois façons d'en créer une :
+
+- **un fichier MIDI** : « Ouvrir une partition… ». La page le met en partition elle-même (lissage, puis Verovio : `web/partition-midi.js`), sans LilyPond ni serveur ;
+- **une prise** : vue « Partition », régler la mesure et la tonalité au besoin, puis « Suivre en jouant » ;
+- **LilyPond** : avec `node server.js`, déposer le `.ly` (ou un lien vers lui) dans `partitions/`. Il apparaît dans la liste ; un clic le prépare et l'ouvre, et le prépare à nouveau s'il a changé.
+
+Elle reste dans le navigateur (IndexedDB), sans serveur.
+
+L'écran montre autant de lignes qu'il en tient. Quand on entame la dernière, celles du haut laissent place à la suite. La mesure jouée est surlignée, plus pâle quand le suivi doute. Un clic sur une mesure, ou les flèches du clavier, replacent le suivi. « Gauche » et « Droite » ne suivent qu'une main. « Enregistrer » enregistre le jeu pendant que la partition avance. « Plus… » permet de suivre une prise déjà enregistrée, en silence. Code : `web/lecteur.js`.
 
 `web/suivi.js` cherche, à chaque note jouée, l'endroit le plus plausible d'un morceau connu d'avance (Viterbi en ligne sur les accords de la partition). Fausses notes, oublis, notes en trop et arrêts coûtent un peu sans rien bloquer, et un saut se rattrape en quelques notes. Il donne aussi la mesure à afficher, qui ne recule ou ne saute que si le suivi est sûr. Pour travailler une main, ne lui passer que les notes de sa portée.
 
@@ -72,13 +80,11 @@ node tools/eprouver-suivi.mjs morceau.midi prise.mid    # parcours d'une vraie p
 
 Limite : entre deux passages identiques, rien ne permet de trancher après un saut tant que la suite ne diffère pas.
 
-### Préparer une partition
+### Préparer une partition LilyPond
 
-```sh
-node tools/preparer.mjs morceau.ly    # -> partitions/morceau.partition.json (ignoré par git)
-```
+Mode d'emploi, avec un exemple : [`docs/partitions-lilypond.md`](docs/partitions-lilypond.md).
 
-LilyPond ne tourne pas dans la page : la gravure se fait une fois, sur sa machine. Le fichier produit contient un SVG par système, la place de chaque mesure et de chaque note, et le MIDI du morceau (ajouté si le `.ly` n'a pas de bloc `\midi`). Les sauts de ligne du `.ly` sont gardés. Les polices de musique autres qu'Emmentaler sont remplacées, faute de version SVG. Un fichier = un morceau, sans reprises déroulées. LilyPond exécute le code d'un `.ly` : ne préparer que des fichiers de confiance.
+`tools/preparer.mjs` fait la gravure une fois, sur l'ordinateur, car LilyPond ne tourne pas dans la page. Le fichier produit contient un SVG par système, la place de chaque mesure et de chaque note, et les notes du MIDI. `partitions/` est ignoré par git et n'est jamais publié.
 
 ## Version statique (GitHub Pages)
 

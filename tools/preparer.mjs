@@ -50,7 +50,7 @@ function graver(midi) {
   fs.writeFileSync(path.join(d, 'reglage.ily'), reglage(midi));
   fs.writeFileSync(path.join(d, 'morceau.ly'), texte);
   try {
-    execFileSync('lilypond', ['-l', 'ERROR', '-dbackend=svg', '-dno-point-and-click', `-dinclude-settings=${path.join(d, 'reglage.ily')}`, '-I', path.dirname(source), '-o', 'sortie', 'morceau.ly'],
+    execFileSync('lilypond', ['-l', 'ERROR', '-dbackend=svg', '-dno-point-and-click', `-dinclude-settings=${path.join(d, 'reglage.ily')}`, '-I', path.dirname(fs.realpathSync(source)), '-o', 'sortie', 'morceau.ly'],
       { cwd: d, timeout: 300000, stdio: ['ignore', 'ignore', 'pipe'] });
   } catch (e) {
     arret(e.code === 'ENOENT' ? 'LilyPond n’est pas installé (sudo apt install lilypond)' : `LilyPond a échoué :\n${e.stderr || e.message}`);

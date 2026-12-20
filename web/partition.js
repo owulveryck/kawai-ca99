@@ -10,8 +10,9 @@ import { slugify, telechargerBlob } from './enregistreur.js';
 // Verovio (WebAssembly, ~8 Mo) n'est chargé qu'à la première partition ; tools/verovio.mjs le récupère.
 export const VEROVIO = '6.5.0';
 
+// suivre(prise, options) ouvre la partition dans le lecteur qui suit le jeu (web/lecteur.js).
 // garder(prise) enregistre les options choisies. Rend montrer(prise), à appeler quand la vue est visible.
-export function creerPartition({ hote, garder, status, tele = () => {}, serveur = false }) {
+export function creerPartition({ hote, garder, suivre, status, tele = () => {}, serveur = false }) {
   const TONALITES = [['', 'Automatique'],
     ...[['c', 'do'], ['des', 'ré♭'], ['d', 'ré'], ['es', 'mi♭'], ['e', 'mi'], ['f', 'fa'], ['fis', 'fa♯'], ['ges', 'sol♭'], ['g', 'sol'], ['as', 'la♭'], ['a', 'la'], ['bes', 'si♭'], ['b', 'si']].map(([ly, fr]) => [`${ly} majeur`, `${fr} majeur`]),
     ...[['c', 'do'], ['cis', 'do♯'], ['d', 'ré'], ['es', 'mi♭'], ['e', 'mi'], ['f', 'fa'], ['fis', 'fa♯'], ['g', 'sol'], ['gis', 'sol♯'], ['a', 'la'], ['bes', 'si♭'], ['b', 'si']].map(([ly, fr]) => [`${ly} mineur`, `${fr} mineur`])];
@@ -24,6 +25,7 @@ export function creerPartition({ hote, garder, status, tele = () => {}, serveur 
       <label${serveur ? '' : ' hidden'}>Gravure<select name="moteur"><option value="verovio">Dans la page</option><option value="lilypond">LilyPond</option></select></label>
       <label class="case"><input type="checkbox" name="hesitation">Tolérer les hésitations</label>
       <div class="actions">
+        <button class="btn" type="button" id="plSuivre" title="En plein écran ; la partition avance quand vous jouez">Suivre en jouant</button>
         <button class="btn plein" type="button" id="plImprimer" title="Pages A4 ; « Enregistrer au format PDF » dans la fenêtre d’impression">Imprimer ou PDF</button>
         <button class="btn plein" type="button" id="plPdf" title="PDF gravé par LilyPond" hidden>Télécharger le PDF</button>
         <details class="menu"><summary class="btn">Exporter…</summary><div>
@@ -114,6 +116,7 @@ export function creerPartition({ hote, garder, status, tele = () => {}, serveur 
   const menu = q('.menu');
   document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) menu.open = false; });
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
+  q('#plSuivre').onclick = () => { if (enCours) suivre(enCours.p, optionsDu(form)); };
   const exporter = (quoi, type, ext, nom) => () => { menu.open = false; if (enCours?.[quoi]) { telechargerBlob(new Blob([enCours[quoi]], { type }), `${slugify(enCours.p.nom)}.${ext}`); status(`Partition exportée en ${nom}.`); } };
   q('#plLy').onclick = exporter('ly', 'text/x-lilypond', 'ly', 'LilyPond');
   q('#plMei').onclick = exporter('mei', 'application/mei+xml', 'mei', 'MEI');
@@ -157,5 +160,5 @@ export function creerPartition({ hote, garder, status, tele = () => {}, serveur 
     try { telechargerBlob(await (await graver('pdf')).blob(), slugify(enCours.p.nom) + '.pdf'); } catch (e) { status('PDF impossible : ' + e.message); } finally { q('#plPdf').disabled = false; }
   };
 
-  return { montrer };
+  return { montrer, chargerVerovio };
 }
