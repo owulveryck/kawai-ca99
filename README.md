@@ -14,7 +14,7 @@ node server.js   # puis ouvrir http://localhost:8000/ dans Chrome
 
 ## Enregistreur
 
-La barre en bas de la page enregistre ce qui est joué sur le piano et peut le faire rejouer par celui-ci.
+L'espace Studio enregistre ce qui est joué sur le piano et peut le faire rejouer par celui-ci.
 
 - « Enregistrer », puis jouer : le chrono part à la première note, et les pédales déjà enfoncées sont reprises. « Arrêter » garde la prise.
 - Format : **fichier MIDI standard** (`.mid`, format 0, 960 ticks par noire, tempo conventionnel de 120 à la noire). On y trouve les notes avec leur vélocité, les pédales (forte, douce, tonale) et le son choisi, aux temps exacts du jeu, sans quantification. La mise en mesure se fera à l'étape de lissage.
@@ -24,7 +24,7 @@ La barre en bas de la page enregistre ce qui est joué sur le piano et peut le f
 
 ## Bluetooth
 
-Le bouton Bluetooth, à côté de « Connecter le piano », relie le CA99 sans câble : réglages, enregistrement et lecture passent alors par là, et le câble éventuel est ignoré. Un second clic délie. Si la liaison tombe, elle reprend au prochain réglage, sans refaire le choix du piano ; après un rechargement de la page, il faut le refaire.
+Le choix « Bluetooth », dans le panneau du piano (bouton en haut à droite), relie le CA99 sans câble : réglages, enregistrement et lecture passent alors par là, et le câble éventuel est ignoré. Un second clic délie. Si la liaison tombe, elle reprend au prochain réglage, sans refaire le choix du piano ; après un rechargement de la page, il faut le refaire.
 
 - Chrome ou Edge, sur ChromeOS, Windows, macOS et Android, en HTTPS ou sur localhost. Firefox et Safari (donc l'iPhone et l'iPad) n'ont pas Web Bluetooth : le bouton n'y paraît pas.
 - Si le piano n'apparaît pas dans la liste, fermer l'application Kawai sur les autres appareils et vérifier que le MIDI Bluetooth est activé dans les réglages du piano.
@@ -63,7 +63,7 @@ Limites : sans métronome, une hésitation (un temps qui s'étire bien au-delà 
 
 `node tools/build-static.mjs` construit dans `dist/` une version de l'interface qui fonctionne sans `server.js` : les presets de `presets/` et ceux de Kawai y sont figés dans `presets.json`. La partition y est gravée par Verovio, que la construction télécharge (accès au registre npm nécessaire). Les presets enregistrés depuis la page vont dans le stockage local du navigateur ; on les partage avec « Exporter ». Le workflow `.github/workflows/pages.yml` la publie à chaque push sur `main` (à activer une fois : Settings > Pages > Source : « GitHub Actions »).
 
-Lien de partage : `https://<utilisateur>.github.io/<dépôt>/?preset=<adresse d'un gist>` ouvre la page avec ce preset chargé. Un gist peut contenir plusieurs presets (un par fichier `.json`, ou un fichier qui contient une liste) : la page les propose au choix, et `…#file-<nom>-json` désigne directement l'un d'eux. Il n'est envoyé au piano qu'avec « Appliquer au piano ».
+Lien de partage : `https://<utilisateur>.github.io/<dépôt>/?preset=<adresse d'un gist>` ouvre la page avec ce preset chargé. Un gist peut contenir plusieurs presets (un par fichier `.json`, ou un fichier qui contient une liste) : la page les propose au choix, et `…#file-<nom>-json` désigne directement l'un d'eux. Il n'est envoyé au piano qu'avec « Envoyer au piano ».
 
 Web MIDI exige Chrome (ou Edge) et une page en HTTPS, ce que GitHub Pages fournit. Le navigateur demande l'autorisation MIDI et SysEx à la première connexion.
 
@@ -73,10 +73,10 @@ Web MIDI exige Chrome (ou Edge) et une page en HTTPS, ce que GitHub Pages fourni
 - Le Virtual Technician n'est accepté qu'après `F0 40 7F 7E 08 02 01 01 F7` (Sync). Le piano répond par `F0 40 7F 7E 04 1E …` et accuse réception de chaque réglage par `F0 40 7F 07 04 1E v1 v2 partie F7`.
 - `F0 40 7F 7E 08 02 01 00 F7` (Async) rend la main au piano ; les réglages sont conservés.
 - Encodages : `web/kawai-ca99.js`.
-- Page : `web/index.html` (structure et interactions), `web/style.css`, `web/etat.js` (valeurs affichées et écarts au réglage d'usine), `web/planches.js` (dessins qui suivent les réglages), `web/piano.js` (liaison USB ou Bluetooth, envoi et lecture), `web/outils.js`. Un nouveau fichier doit être ajouté à `STATIC` dans `server.js` et à `MODULES` dans `tools/build-static.mjs`.
+- Page : `web/index.html` (structure, espaces Réglages et Studio, envoi), `web/style.css`, `web/reglages.js` (pages de réglages et leurs contrôles), `web/presets.js` (liste, enregistrement, import, export), `web/etat.js` (valeurs affichées et écarts au réglage d'usine), `web/planches.js` (dessins qui suivent les réglages), `web/piano.js` (liaison USB ou Bluetooth, envoi et lecture), `web/outils.js`. Un nouveau fichier doit être ajouté à `STATIC` dans `server.js` et à `MODULES` dans `tools/build-static.mjs`.
 
 ## Licence et marques
 
-Le code de ce dépôt est sous licence MIT (voir `LICENSE`). Les polices de `web/fonts/` (Bricolage Grotesque, Spectral) sont sous licence SIL Open Font License 1.1 (`web/fonts/OFL-*.txt`).
+Le code de ce dépôt est sous licence MIT (voir `LICENSE`). Les polices de `web/fonts/` (Inter) sont sous licence SIL Open Font License 1.1 (`web/fonts/OFL-*.txt`).
 
 Projet indépendant, non affilié à Kawai ni approuvé par Kawai. Kawai, Shigeru Kawai, CA99 et Virtual Technician sont des marques de Kawai Musical Instruments Mfg. Co., Ltd. Les encodages du protocole MIDI ont été relevés à des fins d'interopérabilité, pour piloter un piano dont on est propriétaire.

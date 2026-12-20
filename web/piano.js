@@ -19,14 +19,19 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
   }
 
   // ---------- Mode application ----------
-  let syncWaiter = null;
-  function synchroniser() {
-    if (synced) return Promise.resolve();
-    return new Promise((ok) => {
-      syncWaiter = ok;
-      envoyer(K.SYNC);
-      setTimeout(() => { if (syncWaiter) { syncWaiter = null; ok(); } }, 400); // le piano répond en ~10 ms
+  let prevenu = false; // l'explication n'est donnée qu'une fois ; ensuite surEtat('sync') suffit
+  // Plusieurs réglages peuvent partir en même temps : ils attendent tous la même réponse du piano.
+  let synchro = null; // { promesse, fini }
+  async function synchroniser() {
+    if (synced) return;
+    if (synchro) return synchro.promesse;
+    envoyer(K.SYNC);
+    const s = synchro = {};
+    s.promesse = new Promise((ok) => {
+      s.fini = () => { clearTimeout(s.minuteur); if (synchro === s) synchro = null; ok(); };
+      s.minuteur = setTimeout(s.fini, 400); // le piano répond en ~10 ms
     });
+    return s.promesse;
   }
   function armIdle() {
     clearTimeout(idleTimer);
@@ -39,7 +44,7 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
   function setSynced(v) {
     synced = v;
     surEtat(v ? 'sync' : out ? 'on' : 'off');
-    if (v) status('Piano en mode application : son écran est verrouillé jusqu’à ce que vous lui rendiez la main.');
+    if (v && !prevenu) { prevenu = true; status('L’écran du piano est verrouillé pendant les réglages. Il se libère seul au bout de 20 secondes, ou avec « Rendre la main au piano ».'); }
   }
 
   // ---------- Réception ----------
@@ -50,7 +55,7 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
     journal('←', d); tele({ ev: 'midi', dir: 'in', hex: K.hex(d) });
     const m = K.parseIncoming(d);
     if (!m) return;
-    if (m.type === 'mode' || m.type === 'sync') { setSynced(true); if (syncWaiter) { const w = syncWaiter; syncWaiter = null; w(); } }
+    if (m.type === 'mode' || m.type === 'sync') { setSynced(true); synchro?.fini(); }
     if (m.type === 'param' || m.type === 'end') { envoyer(K.ackTo(d)); valeurRecue(m, d); }
     if (m.type === 'async') { setSynced(false); clearTimeout(idleTimer); status('Le piano a repris la main (écran touché).'); }
     if (m.type === 'ack') {
@@ -134,7 +139,7 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
           surMessage: recevoir,
           surPerte: () => {
             sansFil = out = null; clearTimeout(idleTimer); setSynced(false); surEtat('absent'); surBluetooth({ relie: false, occupe: false });
-            status('Liaison Bluetooth perdue. Cliquez sur « Aucun piano détecté » pour la reprendre, ou touchez un réglage.');
+            status('Liaison Bluetooth perdue. Touchez un réglage pour la reprendre, ou choisissez la liaison en haut de la page.');
             tele({ ev: 'bluetooth', etat: 'perdu' });
           },
           surErreur: (e) => { status('Envoi Bluetooth impossible : ' + e.message); tele({ ev: 'bluetooth', etat: 'erreur', message: e.message }); },
@@ -151,14 +156,17 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
     })();
     return liaisonBt;
   }
+  async function couperBluetooth() {
+    const s = sansFil;
+    if (s) rendre();
+    appareilBt = null;
+    if (!s) return;
+    sansFil = out = null; clearTimeout(idleTimer); setSynced(false);
+    surBluetooth({ relie: false, occupe: false });
+    await s.fermer();
+  }
   async function basculerBluetooth() {
-    if (sansFil) {
-      const s = sansFil;
-      rendre(); sansFil = out = appareilBt = null; clearTimeout(idleTimer); setSynced(false);
-      surBluetooth({ relie: false, occupe: false });
-      await s.fermer();
-      return status('Bluetooth déconnecté.');
-    }
+    if (sansFil) { await couperBluetooth(); return status('Bluetooth déconnecté.'); }
     try { appareilBt = await BT.choisirPiano(); } catch (e) {
       if (e.name !== 'NotFoundError') status('Bluetooth indisponible : ' + e.message);
       return; // fenêtre fermée sans choix : la liaison USB éventuelle reste
@@ -166,8 +174,15 @@ export function creerPiano({ surEtat, surBluetooth, surMessage, surValeur, surAc
     relierBluetooth();
   }
 
+  // Choisir le câble : le Bluetooth, relié ou perdu, est abandonné.
+  async function choisirUsb() {
+    if (liaisonBt) return false;
+    await couperBluetooth();
+    return connecterUsb();
+  }
+
   return {
-    connecter, basculerBluetooth, rendre, synchroniser, envoyer, lireTout,
+    connecter, choisirUsb, basculerBluetooth, rendre, synchroniser, envoyer, lireTout,
     sortie: () => out,
     bluetoothDisponible: BT.disponible(),
   };

@@ -3,95 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Réglage du CA99</title>
+<title>CA99</title>
 <link href="fonts/fonts.css" rel="stylesheet">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#E8ECEF">
+<meta name="theme-color" content="#FFFFFF">
 <link href="style.css" rel="stylesheet">
 </head>
 <body>
 <header class="bandeau">
-  <div class="marque">
-    <button class="burger" id="menu" aria-controls="presets" aria-expanded="true" title="Afficher ou masquer les presets"><i aria-hidden="true"></i><span class="sr">Presets</span></button>
-    <h1>Réglage du CA99<small>Le Virtual Technician, réglé depuis l'ordinateur</small></h1>
-  </div>
+  <div class="marque"><img src="ca99.svg" alt="" width="52" height="34"><span>CA99</span></div>
+  <nav class="espaces" aria-label="Espaces">
+    <button type="button" data-espace="reglages">Réglages</button>
+    <button type="button" data-espace="studio">Studio</button>
+  </nav>
   <div class="etat">
-    <button class="rendre" id="rendre" hidden title="Déverrouille l’écran du piano ; vos réglages restent en place">Rendre la main au piano</button>
-    <button class="connexion" id="connecter" data-etat="off"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano</span></button>
-    <button class="bt" id="bluetooth" hidden aria-pressed="false" title="Relier le CA99 par Bluetooth, sans câble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 7.5l11 9L12 21V3l5.5 4.5-11 9"/></svg><span class="sr">Bluetooth</span></button>
+    <span id="envoi" role="status"></span>
+    <button type="button" id="enCours" hidden><span class="point" aria-hidden="true"></span><span class="lbl"></span></button>
+    <button type="button" class="connexion" id="connecter" data-etat="off" aria-expanded="false" aria-controls="panneauPiano"><span class="voyant" aria-hidden="true"></span><span class="lbl">Connecter le piano</span></button>
   </div>
+  <section id="panneauPiano" aria-label="Votre piano" hidden>
+    <img src="ca99.svg" alt="Le Kawai CA99, vu de face" width="220" height="144">
+    <p class="resume"><strong>Kawai CA99</strong><span id="etatPiano"></span></p>
+    <div class="liaisons" role="group" aria-label="Liaison">
+      <button type="button" id="usb" aria-pressed="false">Câble USB</button>
+      <button type="button" id="bluetooth" aria-pressed="false">Bluetooth</button>
+    </div>
+    <label class="interrupteur">Envoyer chaque réglage aussitôt<input type="checkbox" role="switch" id="direct" checked><span class="piste" aria-hidden="true"></span></label>
+    <button type="button" class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici">Relire les réglages du piano</button>
+    <button type="button" class="btn" id="toutEnvoyer" title="Envoie au piano tous les réglages affichés">Envoyer tous les réglages affichés</button>
+    <button type="button" class="btn" id="rendre" hidden title="Déverrouille l’écran du piano ; vos réglages restent en place">Rendre la main au piano</button>
+    <details class="journal"><summary>Messages échangés avec le piano</summary><ol id="journal" reversed></ol></details>
+  </section>
 </header>
-<div id="statut" role="status" aria-live="polite"></div>
+<div id="statut" role="status" aria-live="polite" popover="manual"></div>
 
-<div class="atelier">
-  <div class="voile" id="voile" aria-hidden="true"></div>
-  <aside class="presets" id="presets" aria-labelledby="titrePresets">
-    <div class="tete-presets"><h2 id="titrePresets">Presets</h2><button class="fermer-menu" id="fermerMenu" aria-label="Fermer les presets">×</button></div>
-    <h3>Mes presets</h3>
+<div id="reglages" class="espace" hidden>
+  <div class="lateral">
+    <nav id="pages" aria-label="Réglages"></nav>
+    <div class="rapides">
+      <h2>Mes presets</h2>
+      <div id="presetsRapides"></div>
+      <button type="button" class="tous" id="tousPresets">Tous les presets…</button>
+    </div>
+  </div>
+  <main id="contenu"></main>
+</div>
+<main id="studio" class="espace" hidden><h1 class="sr" id="titreStudio" tabindex="-1">Studio</h1></main>
+
+<dialog id="presets" aria-labelledby="titrePresets">
+  <div class="feuille">
+    <header><h2 id="titrePresets">Presets</h2><button type="button" class="btn" id="fermerPresets">Fermer</button></header>
+    <h3 id="titreMiens">Mes presets</h3>
     <ul id="mesPresets"></ul>
-    <details class="kawai" id="blocKawai" open>
-      <summary>Presets Kawai</summary>
-      <ul id="presetsKawai"></ul>
-    </details>
-
-    <details class="outil">
+    <h3>Presets Kawai</h3>
+    <ul id="presetsKawai"></ul>
+    <details id="blocSauver">
       <summary>Enregistrer le réglage actuel</summary>
-      <form class="corps" id="formSauver">
+      <form id="formSauver">
         <input id="sauverNom" placeholder="Nom du preset" required aria-label="Nom du preset">
         <input id="sauverDesc" placeholder="Description (facultatif)" aria-label="Description du preset">
-        <button class="btn" type="submit">Enregistrer le preset</button>
+        <button class="btn plein" type="submit">Enregistrer le preset</button>
       </form>
     </details>
-
-    <details class="outil" id="partage">
-      <summary>Partager</summary>
-      <div class="corps">
-        <p class="aide">« Exporter » télécharge le réglage actuel en JSON et le copie : collez-le dans un gist sur gist.github.com pour le partager.</p>
-        <button class="btn" type="button" id="exporter">Exporter le réglage actuel</button>
-        <form id="formImporter" style="display:grid;gap:8px;margin-top:8px">
-          <textarea id="importSource" rows="3" placeholder="Adresse d’un gist ou d’un fichier JSON, ou le JSON lui-même" aria-label="Adresse ou contenu du preset à importer" required></textarea>
-          <div class="ligne">
-            <button class="btn" type="submit">Importer</button>
-            <button class="btn" type="button" id="importFichierBtn">Ouvrir un fichier…</button>
-          </div>
-          <input type="file" id="importFichier" accept=".json,application/json" hidden>
-        </form>
-        <p class="aide">Un gist peut contenir plusieurs presets, un par fichier .json : ils s’affichent ci-dessous, au choix.</p>
-        <ul id="choixImport" aria-label="Presets trouvés à l’adresse importée" hidden></ul>
-      </div>
+    <details id="blocImporter">
+      <summary>Importer un preset</summary>
+      <form id="formImporter">
+        <textarea id="importSource" rows="3" placeholder="Adresse d’un gist ou d’un fichier JSON, ou le JSON lui-même" aria-label="Adresse ou contenu du preset à importer" required></textarea>
+        <div class="actions"><button class="btn plein" type="submit">Importer</button><button class="btn" type="button" id="importFichierBtn">Ouvrir un fichier…</button></div>
+        <input type="file" id="importFichier" accept=".json,application/json" hidden>
+        <p class="aide">Un gist peut contenir plusieurs presets, un par fichier .json : ils s’affichent ici, au choix.</p>
+      </form>
+      <ul id="choixImport" aria-label="Presets trouvés à l’adresse importée" hidden></ul>
     </details>
-
-    <details class="outil">
+    <details>
+      <summary>Exporter le réglage actuel</summary>
+      <div><p class="aide">Le réglage est téléchargé en JSON et copié : collez-le dans un gist sur gist.github.com pour le partager.</p>
+      <button class="btn" type="button" id="exporter">Exporter</button></div>
+    </details>
+    <details>
       <summary>Créer un preset avec Claude</summary>
-      <div class="corps">
-        <p class="aide">Le skill <b>kawai-preset</b> apprend à Claude à écrire un preset à partir d’une description : « un son feutré pour jouer tard le soir », « des aigus moins brillants ». Claude livre un fichier JSON ou un gist, à importer ici.</p>
-        <a class="btn" id="lienSkill" href="kawai-preset-skill.zip" download>Télécharger le skill</a>
-        <p class="aide">Sur claude.ai : dans les paramètres, rubrique Skills, importez le fichier zip. Dans Claude Code : décompressez-le dans <code>~/.claude/skills/</code>.</p>
-      </div>
+      <div><p class="aide">Le skill <b>kawai-preset</b> apprend à Claude à écrire un preset à partir d’une description : « un son feutré pour jouer tard le soir », « des aigus moins brillants ». Claude livre un fichier JSON ou un gist, à importer ici.</p>
+      <a class="btn" id="lienSkill" href="kawai-preset-skill.zip" download>Télécharger le skill</a>
+      <p class="aide">Sur claude.ai : dans les paramètres, rubrique Skills, importez le fichier zip. Dans Claude Code : décompressez-le dans <code>~/.claude/skills/</code>.</p></div>
     </details>
-  </aside>
-
-  <main class="editeur">
-    <div class="entete">
-      <div class="titre">
-        <p id="nomPreset">Réglage d'usine</p>
-        <p id="descPreset"></p>
-      </div>
-      <div class="actions">
-        <label class="interrupteur" title="Activé, chaque réglage touché part aussitôt au piano"><input type="checkbox" role="switch" id="direct" checked><span class="piste" aria-hidden="true"></span>Réglage en direct</label>
-        <button class="btn" id="lire" title="Demande au piano tous ses réglages actuels et les affiche ici"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Charger depuis le piano</button>
-        <button class="btn feutre" id="toutEnvoyer" title="Envoie au piano tous les réglages affichés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Appliquer au piano</button>
-      </div>
-    </div>
-    <div class="onglets" role="tablist" aria-label="Thèmes de réglage" id="onglets"></div>
-    <div id="groupes"></div>
-    <details class="journal">
-      <summary>Messages échangés avec le piano</summary>
-      <ol id="journal" reversed></ol>
-    </details>
-  </main>
-</div>
+  </div>
+</dialog>
 
 <script>
 // Remonte les erreurs JavaScript dans lab-events.log pour le diagnostic (seulement avec node server.js).
@@ -103,276 +100,81 @@ addEventListener('unhandledrejection', (e) => fetch('/log', { method: 'POST', bo
 </script>
 <script type="module">
 import * as K from './kawai-ca99.js';
-import { $, esc, STATIQUE, tele } from './outils.js';
-import { state, store, usineDe, levelLabel, pct, valeurLabel, ecart, defaultsVt } from './etat.js';
-import { PLANCHES, LEGENDES } from './planches.js';
+import { $, STATIQUE, tele } from './outils.js';
+import { state, store, defaultsVt } from './etat.js';
 import { creerPiano } from './piano.js';
+import { creerReglages } from './reglages.js';
+import { creerPresets } from './presets.js';
 import { creerPlatine } from './platine.js';
 
-let presets = [];
-let KAWAI_DEFAULT = null;
-let currentPreset = null;
-let platine = null; // enregistreur (web/platine.js), créé une fois la liaison avec le piano définie
+let platine = null;         // enregistreur, créé une fois la liaison avec le piano définie
+let aEnvoyer = false;       // des réglages affichés ne sont pas partis au piano
 
-// ---------- Thèmes ----------
-// Les réglages sont regroupés par ce qu'ils changent pour le pianiste, et non par leur place dans le menu du piano.
-const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const THEMES = [
-  { id: 'son', label: 'Son et salle', icone: ic('<path d="M4 15V9h4l5-4v14l-5-4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
-    intro: 'Le piano que vous jouez, et la salle dans laquelle il sonne.' },
-  { id: 'toucher', label: 'Toucher et pédales', icone: ic('<path d="M3 5h18v14H3z"/><path d="M8 5v9M13 5v9M18 5v9M6 14h4M11 14h4M16 14h4"/>'),
-    intro: 'Ce que ressentent vos doigts sur les touches, et vos pieds sur les pédales.' },
-  { id: 'timbre', label: 'Timbre', icone: ic('<path d="M4 20 14 10"/><rect x="12" y="4" width="8" height="6" rx="2" transform="rotate(45 16 7)"/>'),
-    intro: 'La couleur du son : la dureté des marteaux, l’ouverture du couvercle, la durée des notes et l’équilibre entre graves et aigus.' },
-  { id: 'realisme', label: 'Résonances', icone: ic('<path d="M3 12h18"/><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0" opacity=".6"/>'),
-    intro: 'Tout ce qui, sur un piano acoustique, sonne en plus de la corde frappée : les autres cordes qui vibrent, le meuble, et les bruits de la mécanique.' },
-  { id: 'accord', label: 'Accord', icone: ic('<path d="M9 3v8a3 3 0 0 0 6 0V3M12 14v7"/>'),
-    intro: 'La justesse du piano : l’accord étiré des extrêmes du clavier, et le tempérament.' },
-  { id: 'piece', label: 'Pièce et casque', icone: ic('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>'),
-    intro: 'Ces réglages valent pour le piano entier et ne changent pas avec les presets musicaux. Le piano ne communique pas leur valeur : rien n’est coché tant que vous ne les avez pas réglés ici.' },
-];
-function fiches(theme) {
-  const rendering = K.isRendering(state.sound);
-  switch (theme) {
-    case 'son': return [
-      { titre: 'Piano', sons: true },
-      ...(rendering ? [{ titre: 'Modélisation SK-EX Rendering', params: ['RenderingCharacter', 'ResonanceDepth'] }] : []),
-      { titre: 'Salle', vis: 'salle', reverb: true },
-    ];
-    case 'toucher': return [
-      { titre: 'Clavier', vis: 'courbe', params: ['TouchCurve', 'MinimumTouch', 'HammerDelay'] },
-      { titre: 'Pédales', vis: 'pedales', params: ['HalfPedalAdjust', 'SoftPedalDepth'] },
-    ];
-    case 'timbre': return [
-      { titre: 'Marteaux et couvercle', vis: 'couvercle', params: ['Voicing', 'TopboardSimulation'] },
-      { titre: 'Durée des notes', vis: 'enveloppe', params: ['DecayTime', 'DCAReleaseTime'] },
-      { titre: 'Équilibre du clavier', vis: 'registres', params: ['KeyVolume'] },
-    ];
-    case 'realisme': return [
-      rendering
-        ? { titre: 'Résonances', note: 'SK-EX Rendering modélise lui-même les résonances : réglez-en la quantité dans « Son et salle ».' }
-        : { titre: 'Résonances', vis: 'resonances', params: ['DamperResonance', 'StringResonance', 'UndampedStringResonance', 'CabinetResonance'] },
-      { titre: 'Bruits de mécanique', vis: 'bruits', params: ['DamperNoise', 'KeyOffEffect', 'FallbackNoise', 'KeyAttackNoise'] },
-    ];
-    case 'accord': return [
-      { titre: 'Accord étiré', vis: 'etire', params: ['StretchTuning'] },
-      { titre: 'Tempérament', vis: 'temperament', params: ['Temperament'] },
-    ];
-    case 'piece': return [
-      { titre: 'Pièce et haut-parleurs', params: K.PARAMS.filter((p) => p.group === 'piece').map((p) => p.id) },
-      { titre: 'Casque', params: K.PARAMS.filter((p) => p.group === 'casque').map((p) => p.id) },
-    ];
-  }
-  return [];
+// ---------- Espaces ----------
+// La page s'ouvre sur les Réglages, puis sur le dernier espace utilisé. L'enregistreur continue quand on change d'espace.
+const CLE_ESPACE = 'kawai-espace';
+let etatPlatine = 'repos';
+function choisirEspace(nom, { focus = true } = {}) {
+  localStorage.setItem(CLE_ESPACE, nom);
+  document.body.dataset.espace = nom;
+  for (const b of document.querySelectorAll('[data-espace][type=button]')) { if (b.dataset.espace === nom) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  $('reglages').hidden = nom !== 'reglages'; $('studio').hidden = nom !== 'studio';
+  majEnCours(); scrollTo(0, 0);
+  if (focus) $(nom === 'studio' ? 'titreStudio' : 'titrePage')?.focus({ preventScroll: true });
 }
-let onglet = localStorage.getItem('kawai-onglet') || 'son';
-if (!THEMES.some((t) => t.id === onglet)) onglet = 'son';
+document.querySelector('.espaces').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choisirEspace(b.dataset.espace, { focus: false }); });
+// Dans les Réglages, un rappel de ce que fait l'enregistreur ; il ramène au Studio.
+function majEnCours() {
+  const texte = { attente: 'Prêt à enregistrer', enregistre: 'Enregistrement', lecture: 'Lecture' }[etatPlatine], b = $('enCours');
+  b.hidden = !texte || document.body.dataset.espace === 'studio';
+  b.dataset.etat = etatPlatine; b.querySelector('.lbl').textContent = texte || ''; b.title = 'Ouvrir le Studio';
+}
+$('enCours').onclick = () => choisirEspace('studio');
 
-// Sons, par famille de pianos.
-const FAMILLES = [
-  ['Shigeru Kawai de concert', ['SK-EX Rendering', 'SK-EX Concert', 'SK-EX Jazz Clean', 'SK-EX Warm']],
-  ['Kawai EX de concert', ['EX Concert', 'EX Warm', 'EX Standard', 'EX Pop Grand', 'EX Pop Piano', 'EX New Age', 'EX Modern']],
-  ['Shigeru Kawai demi-queue', ['SK-5 Classical', 'SK-5 Jazz Old School', 'SK-5 Pop']],
-  ['Piano droit', ['Upright Classical', 'Upright Boogie', 'Upright Honky Tonk']],
-];
-const SON_INFO = {
-  'SK-EX Rendering': 'Le plus réaliste : résonances modélisées', 'SK-EX Concert': 'Clair, basses riches : le classique',
-  'SK-EX Jazz Clean': 'Net et direct, pour le jazz', 'SK-EX Warm': 'Plus chaud et plus rond',
-  'EX Concert': 'Grand de concert, caractère différent', 'EX Warm': 'Rond et chaleureux', 'EX Standard': 'Équilibré, polyvalent',
-  'EX Pop Grand': 'Brillant, passe bien dans un mix', 'EX Pop Piano': 'Brillant et présent', 'EX New Age': 'Doux, attaque adoucie',
-  'EX Modern': 'Brillant et moderne', 'SK-5 Classical': 'Demi-queue intime', 'SK-5 Jazz Old School': 'Demi-queue au grain ancien',
-  'SK-5 Pop': 'Demi-queue plus brillant', 'Upright Classical': 'Piano droit', 'Upright Boogie': 'Piano droit de bar',
-  'Upright Honky Tonk': 'Piano de saloon, désaccordé',
-};
-
-// ---------- Valeurs ----------
-const rowId = (id) => 'p-' + id;
-const BORNES = {
-  MinimumTouch: ['le moindre effleurement', 'un appui franc'], DecayTime: ['courte', 'longue'], DCAReleaseTime: ['sèche', 'qui traîne'],
-  HalfPedalAdjust: ['tôt', 'tard'], SoftPedalDepth: ['léger', 'marqué'], ResonanceDepth: ['peu', 'beaucoup'], Brilliance: ['sombre', 'brillant'],
-  HammerDelay: ['aucun', 'marqué'],
-};
-
-// ---------- Contrôles ----------
-function ctrlHtml(p) {
-  let v = store(p)[p.id];
-  if (p.system && v === undefined && p.kind === 'level') v = p.default;
-  if (p.kind === 'level') {
-    const b = BORNES[p.id] || (p.min === 0 ? ['absent', 'marqué'] : null);
-    return `<div class="ctrl"><div class="niveau"><input type="range" id="in-${p.id}" min="${p.min}" max="${p.max}" step="1" value="${v}" style="--p:${pct(p, v)}" aria-labelledby="nom-${p.id}" aria-describedby="aide-${p.id}"><output for="in-${p.id}" id="out-${p.id}">${levelLabel(p, v)}</output></div>${b ? `<div class="bornes" aria-hidden="true"><span>${b[0]}</span><span>${b[1]}</span></div>` : ''}</div>`;
-  }
-  if (p.kind === 'temperament') {
-    const t = v || { type: 'Equal', key: 'C' };
-    return `<div class="ctrl" style="display:flex;flex-wrap:wrap;gap:8px">
-      <select id="in-${p.id}" aria-label="Tempérament">${p.options.map((o) => `<option value="${o.value}"${o.value === t.type ? ' selected' : ''}>${o.label}</option>`).join('')}</select>
-      <select id="key-${p.id}" aria-label="Tonalité du tempérament"${t.type === 'Equal' ? ' disabled' : ''}>${p.keys.map((k, i) => `<option value="${k}"${k === t.key ? ' selected' : ''}>${p.keyLabels[i]}</option>`).join('')}</select></div>`;
-  }
-  let opts = p.options, cls = 'choix ctrl';
-  if (p.id === 'TouchCurve') {
-    opts = ['Light4', 'Light3', 'Light2', 'Light1', 'Normal', 'Heavy1', 'Heavy2', 'Heavy3', 'Heavy4', 'Off'].map((x) => p.options.find((o) => o.value === x));
-    cls += ' courbes';
-  } else if (p.options.length > 7) {
-    return `<select class="ctrl" id="in-${p.id}" aria-labelledby="nom-${p.id}">${p.options.map((o) => `<option value="${o.value}"${o.value === v ? ' selected' : ''}>${o.label}</option>`).join('')}</select>`;
-  }
-  return `<fieldset class="${cls}" aria-labelledby="nom-${p.id}">${opts.map((o) => `<label><input type="radio" name="in-${p.id}" value="${o.value}"${o.value === v ? ' checked' : ''}><span>${o.label}</span></label>`).join('')}</fieldset>`
-    + (p.id === 'TouchCurve' ? '<div class="bornes" style="margin-right:0"><span>plus léger</span><span>plus lourd</span></div>' : '');
+// ---------- Messages ----------
+// Phrases : en bas de l'écran, par-dessus tout (même la fenêtre des presets).
+let statutTimer;
+function status(t) {
+  const s = $('statut');
+  if (s.matches(':popover-open')) s.hidePopover();
+  s.showPopover(); s.textContent = t; s.classList.add('visible');
+  clearTimeout(statutTimer); statutTimer = setTimeout(() => s.classList.remove('visible'), Math.max(4000, t.length * 70));
+  tele({ ev: 'status', msg: t });
 }
-function rowHtml(id) {
-  const p = K.paramById(id);
-  if (!p || (p.showIf && Object.entries(p.showIf).some(([k, v]) => state.system[k] !== v))) return '';
-  const e = ecart(p);
-  return `<div class="param${e ? ' ecart' : ''}" id="${rowId(id)}">
-    <div class="tete"><span class="nom" id="nom-${id}">${p.label}</span>${id in K.FACTORY_VT && !p.system ? `<button type="button" class="usine" data-reset="${id}"${e ? '' : ' hidden'}>revenir à l’usine (${esc(valeurLabel(p, usineDe(id)))})</button>` : ''}</div>
-    <span class="ack" id="ack-${id}" title="Accusé de réception du piano"></span>
-    ${ctrlHtml(p)}
-    <p class="aide" id="aide-${id}">${p.help}</p></div>`;
+// Accusés : un mot dans le bandeau. « Reçu » quand le piano a répondu à tout ce qui est parti.
+const attendus = new Set();
+let envoiTimer;
+function direEnvoi(t, duree) { $('envoi').textContent = t; clearTimeout(envoiTimer); if (duree) envoiTimer = setTimeout(() => { $('envoi').textContent = ''; }, duree); }
+function marquerEnvoye(id) {
+  attendus.add(id); direEnvoi('Envoi…');
+  envoiTimer = setTimeout(() => { attendus.clear(); direEnvoi('Envoyé, sans réponse du piano', 4000); }, 2000);
 }
-function sonsHtml() {
-  return `<div class="familles" role="radiogroup" aria-label="Son de piano">${FAMILLES.map(([fam, noms]) => `<div class="famille"><h4>${fam}</h4><div class="sons">${noms.map((n) =>
-    `<label class="son"><input type="radio" name="sound" value="${n}"${n === state.sound ? ' checked' : ''}><span><b>${n}</b><i>${SON_INFO[n] || ''}</i></span></label>`).join('')}</div></div>`).join('')}
-    <span class="ack" id="ack-Sound" title="Accusé de réception du piano" style="justify-self:end"></span></div>`;
-}
-function reverbHtml() {
-  const r = state.reverb;
-  return `<div class="param"><div class="tete"><span class="nom" id="nom-rev-on">Réverbération</span></div><span class="ack" id="ack-Reverb"></span>
-      <fieldset class="choix ctrl" aria-labelledby="nom-rev-on"><label><input type="radio" name="rev-on" value="1"${r.on ? ' checked' : ''}><span>Activée</span></label><label><input type="radio" name="rev-on" value="0"${r.on ? '' : ' checked'}><span>Désactivée</span></label></fieldset></div>
-    <div class="param"><div class="tete"><span class="nom" id="nom-rev-type">Lieu</span></div><span class="ack" id="ack-ReverbType"></span>
-      <fieldset class="choix ctrl" aria-labelledby="nom-rev-type">${K.REVERB_TYPES.map((t) => `<label><input type="radio" name="rev-type" value="${t.value}"${t.value === r.type ? ' checked' : ''}><span>${t.label}</span></label>`).join('')}</fieldset></div>
-    <div class="param"><div class="tete"><label class="nom" for="rev-depth">Profondeur</label></div><span class="ack" id="ack-ReverbDepth"></span>
-      <div class="ctrl"><div class="niveau"><input type="range" id="rev-depth" min="0" max="127" value="${r.depth}" style="--p:${(r.depth / 127) * 100}%"><output id="rev-depth-out">${r.depth}</output></div><div class="bornes"><span>sec</span><span>noyé</span></div></div>
-      <p class="aide">Les sons d’usine sont réglés vers 38 (50 pour les sons jazz). Au-delà de 70, le son se noie.</p></div>`;
-}
-
-// ---------- Rendu ----------
-function ecartsTheme(theme) {
-  return fiches(theme).flatMap((f) => f.params || []).filter((id) => { const p = K.paramById(id); return p && ecart(p); }).length;
-}
-function render() {
-  $('onglets').innerHTML = THEMES.map((t) => {
-    const n = ecartsTheme(t.id);
-    return `<button class="onglet" role="tab" id="tab-${t.id}" aria-controls="pan-${t.id}" aria-selected="${t.id === onglet}" tabindex="${t.id === onglet ? 0 : -1}">${t.icone}${t.label}<span class="ecarts" id="ecarts-${t.id}" title="Réglages différents de l’usine"${n ? '' : ' hidden'}>${n}</span></button>`;
-  }).join('');
-  $('groupes').innerHTML = THEMES.map((t) => `<section class="panneau" role="tabpanel" id="pan-${t.id}" aria-labelledby="tab-${t.id}"${t.id === onglet ? '' : ' hidden'}>
-    <p class="intro">${t.intro}</p>
-    ${fiches(t.id).map((f) => `<div class="fiche"${f.vis ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
-      ${f.vis ? `<figure class="planche" style="margin:0"><div data-vis="${f.vis}">${PLANCHES[f.vis]()}</div><figcaption data-legende="${f.vis}">${LEGENDES[f.vis]()}</figcaption></figure>` : ''}
-      <div><h3>${f.titre}</h3>
-        ${f.note ? `<p class="aide" style="font:italic 15px/1.45 var(--texte);color:var(--gris)">${f.note}</p>` : ''}
-        ${f.sons ? sonsHtml() : ''}
-        ${f.params ? `<div class="params">${f.params.map(rowHtml).join('')}</div>` : ''}
-        ${f.reverb ? `<div class="params">${reverbHtml()}</div>` : ''}
-      </div></div>`).join('')}
-  </section>`).join('');
-}
-// Après un changement : planches, écarts à l'usine et compteurs, sans reconstruire les contrôles.
-function refresh() {
-  document.querySelectorAll('[data-vis]').forEach((el) => {
-    // La courbe de toucher glisse de l'ancienne forme à la nouvelle.
-    const avant = el.dataset.vis === 'courbe' && $('courbe')?.getAttribute('d');
-    el.innerHTML = PLANCHES[el.dataset.vis]();
-    const c = avant && $('courbe'), apres = c && c.getAttribute('d');
-    if (c && avant !== apres) { c.setAttribute('d', avant); c.getBoundingClientRect(); requestAnimationFrame(() => c.setAttribute('d', apres)); }
-  });
-  document.querySelectorAll('[data-legende]').forEach((el) => { el.textContent = LEGENDES[el.dataset.legende](); });
-  for (const p of K.PARAMS) {
-    const row = $(rowId(p.id)); if (!row) continue;
-    const e = ecart(p); row.classList.toggle('ecart', e);
-    const b = row.querySelector('.usine'); if (b) b.hidden = !e;
-  }
-  for (const t of THEMES) { const n = ecartsTheme(t.id), b = $('ecarts-' + t.id); if (b) { b.hidden = !n; b.textContent = n; } }
-}
-function choisirOnglet(id, focus) {
-  onglet = id; localStorage.setItem('kawai-onglet', id);
-  for (const t of THEMES) {
-    const b = $('tab-' + t.id), on = t.id === id;
-    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
-    $('pan-' + t.id).hidden = !on;
-  }
-  if (focus) $('tab-' + id).focus();
-}
-$('onglets').addEventListener('click', (e) => { const b = e.target.closest('.onglet'); if (b) choisirOnglet(b.id.slice(4)); });
-$('onglets').addEventListener('keydown', (e) => {
-  const i = THEMES.findIndex((t) => t.id === onglet);
-  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: THEMES.length - 1 }[e.key];
-  if (j === undefined) return;
-  e.preventDefault(); choisirOnglet(THEMES[(j + THEMES.length) % THEMES.length].id, true);
-});
-
-// ---------- Interaction ----------
-$('groupes').addEventListener('input', (e) => {
-  const t = e.target;
-  if (t.type === 'range' && t.id.startsWith('in-')) {
-    const id = t.id.slice(3), p = K.paramById(id), v = +t.value;
-    store(p)[id] = v; t.style.setProperty('--p', pct(p, v)); $('out-' + id).textContent = levelLabel(p, v);
-    changed(id);
-  } else if (t.id === 'rev-depth') {
-    state.reverb.depth = +t.value; t.style.setProperty('--p', (t.value / 127) * 100 + '%'); $('rev-depth-out').textContent = t.value;
-    changed('ReverbDepth');
-  }
-});
-$('groupes').addEventListener('change', (e) => {
-  const t = e.target;
-  if (t.name === 'sound') { state.sound = t.value; render(); changed('Sound'); return; }
-  if (t.id === 'in-Temperament' || t.id === 'key-Temperament') {
-    state.vt.Temperament = { type: $('in-Temperament').value, key: $('key-Temperament').value };
-    $('key-Temperament').disabled = state.vt.Temperament.type === 'Equal';
-    changed('Temperament'); return;
-  }
-  if (t.name === 'rev-on') { state.reverb.on = t.value === '1'; changed('Reverb'); return; }
-  if (t.name === 'rev-type') { state.reverb.type = t.value; changed('ReverbType'); return; }
-  if (t.type === 'radio' && t.name.startsWith('in-')) {
-    const id = t.name.slice(3); store(K.paramById(id))[id] = t.value;
-    if (id === 'ToneControl') render();
-    changed(id); return;
-  }
-  if (t.tagName === 'SELECT' && t.id.startsWith('in-')) { const id = t.id.slice(3); store(K.paramById(id))[id] = t.value; changed(id); }
-});
-$('groupes').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-reset]'); if (!b) return;
-  const id = b.dataset.reset;
-  state.vt[id] = structuredClone(usineDe(id));
-  render(); changed(id);
-  $('nom-' + id)?.closest('.param')?.querySelector('input,select')?.focus();
-});
-
-// Envoi direct, regroupé par paramètre (les glissières envoient au plus toutes les 120 ms).
-const pending = new Map();
-function changed(id) {
-  markEdited(); refresh();
-  if (!$('direct').checked) return;
-  clearTimeout(pending.get(id));
-  pending.set(id, setTimeout(async () => { pending.delete(id); if (await piano.connecter()) sendOne(id); }, 120));
-}
-function messagesFor(id) {
-  if (id === 'Sound') return [K.soundMessage(state.sound)];
-  if (id === 'Reverb') return K.reverbMessages({ on: state.reverb.on });
-  if (id === 'ReverbType') return K.reverbMessages({ type: state.reverb.type });
-  if (id === 'ReverbDepth') return K.reverbMessages({ depth: state.reverb.depth });
-  return [K.paramMessage(id, store(K.paramById(id))[id])];
-}
-async function sendOne(id) {
-  try {
-    await piano.synchroniser();
-    for (const m of messagesFor(id)) { piano.envoyer(m); markSent(id); }
-  } catch (e) { status(e.message); }
+function marquerRecu(id) { if (attendus.delete(id) && !attendus.size) direEnvoi('Reçu par le piano', 1800); }
+function log(dir, bytes) {
+  const li = document.createElement('li');
+  li.innerHTML = `${dir} <code>${K.hex(bytes)}</code>`;
+  $('journal').prepend(li);
+  while ($('journal').children.length > 200) $('journal').lastChild.remove();
 }
 
 // ---------- Liaison avec le piano ----------
-// La liaison elle-même (USB, Bluetooth, mode application) est dans web/piano.js ; ici, ce que la page en montre.
-// Bouton de connexion : off, attente, on (relié), sync (écran du piano verrouillé), absent (aucun piano trouvé).
+// off, attente, on (relié), sync (écran du piano verrouillé), absent (aucun piano trouvé).
 const CONNEXION = {
-  off: ['Connecter le piano', 'Relier le CA99 en USB, puis cliquer ici ; sans câble, utiliser le bouton Bluetooth'],
-  attente: ['Connexion…', 'Recherche du piano'],
-  on: ['Piano connecté', 'Le CA99 est relié et prêt'],
-  sync: ['Piano connecté', 'Le CA99 est relié ; son écran est verrouillé pendant les réglages'],
-  absent: ['Aucun piano détecté', 'Vérifiez le câble USB et que le piano est allumé, puis cliquez pour réessayer'],
+  off: ['Connecter le piano', 'Reliez-le par USB ou par Bluetooth.'],
+  attente: ['Connexion…', 'Recherche du piano…'],
+  on: ['Piano connecté', 'Relié, prêt à recevoir vos réglages.'],
+  sync: ['Piano connecté', 'Relié. Son écran est verrouillé pendant les réglages.'],
+  absent: ['Aucun piano détecté', 'Vérifiez le câble USB et que le piano est allumé, puis réessayez.'],
 };
-function setConn(etat) {
-  const b = $('connecter');
-  b.dataset.etat = etat;
-  b.querySelector('.lbl').textContent = CONNEXION[etat][0];
-  b.title = CONNEXION[etat][1];
-  $('rendre').hidden = etat !== 'sync';
+let liaison = 'off', sansFil = false;
+function majLiaison() {
+  const relie = liaison === 'on' || liaison === 'sync';
+  $('connecter').dataset.etat = liaison;
+  $('connecter').querySelector('.lbl').textContent = CONNEXION[liaison][0];
+  $('etatPiano').textContent = CONNEXION[liaison][1];
+  $('usb').setAttribute('aria-pressed', relie && !sansFil);
+  $('bluetooth').setAttribute('aria-pressed', relie && sansFil);
+  $('rendre').hidden = liaison !== 'sync';
 }
 // Valeur envoyée par le piano : pendant une lecture, ou quand on règle quelque chose sur son écran.
 // Renvoie false si la page ne connaît pas ce réglage.
@@ -383,280 +185,127 @@ function valeurDuPiano(m, enLecture) {
   else if (m.kind === 'reverb' && m.value !== undefined) state.reverb[m.key] = m.value;
   else if (m.kind === 'param') (m.system ? state.system : state.vt)[m.id] = m.value;
   else connue = false;
-  if (!enLecture) { clearTimeout(rerender); rerender = setTimeout(render, 150); }
+  if (!enLecture) { clearTimeout(rerender); rerender = setTimeout(() => reglages.render(), 150); }
   return connue;
 }
-function markSent(id) { const a = $('ack-' + id); if (a) { a.className = 'ack envoye'; a.title = 'Envoyé, en attente du piano'; } }
-function markReceived(id) { const a = $('ack-' + id); if (a) { a.className = 'ack recu'; void a.offsetWidth; a.classList.add('flash'); a.title = 'Reçu par le piano'; } }
-function clearAcks() { document.querySelectorAll('.ack').forEach((a) => { a.className = 'ack'; a.title = ''; }); }
-
 const piano = creerPiano({
   status, tele, journal: log,
-  surEtat: setConn,
-  surBluetooth: ({ relie, occupe }) => { $('bluetooth').setAttribute('aria-pressed', relie); $('bluetooth').disabled = occupe; },
+  surEtat: (etat) => { liaison = etat; majLiaison(); },
+  surBluetooth: ({ relie, occupe }) => { sansFil = relie; $('bluetooth').disabled = $('usb').disabled = occupe; majLiaison(); },
   surMessage: (ev) => platine?.recevoir(ev), // notes et pédales : l'enregistreur
   surValeur: valeurDuPiano,
-  surAccuse: markReceived,
+  surAccuse: marquerRecu,
 });
-$('connecter').onclick = piano.connecter;
-$('rendre').onclick = piano.rendre;
+
+const panneau = $('panneauPiano');
+function ouvrirPanneau(ouvert) { panneau.hidden = !ouvert; $('connecter').setAttribute('aria-expanded', ouvert); }
+$('connecter').onclick = () => ouvrirPanneau(panneau.hidden);
+document.addEventListener('pointerdown', (e) => { if (!panneau.hidden && !panneau.contains(e.target) && !$('connecter').contains(e.target)) ouvrirPanneau(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panneau.hidden) { ouvrirPanneau(false); $('connecter').focus(); } });
+$('usb').onclick = piano.choisirUsb;
 $('bluetooth').hidden = !piano.bluetoothDisponible;
 $('bluetooth').onclick = piano.basculerBluetooth;
-
+$('rendre').onclick = () => { piano.rendre(); $('connecter').focus(); };
 $('lire').onclick = async () => {
   if (!(await piano.connecter())) return;
   $('lire').disabled = true;
   try {
     const { n, complet } = await piano.lireTout();
     if (!n) return status('Le piano n’a pas envoyé ses réglages. Vérifiez qu’il est allumé, puis réessayez.');
-    currentPreset = null; showPreset('Réglages du piano', 'Les valeurs actuelles du piano, chargées depuis celui-ci.');
-    render(); renderPresets();
-    status(`Réglages chargés depuis le piano : ${n} valeurs${complet ? '' : ' (chargement interrompu)'}.`);
+    aEnvoyer = false;
+    presets.detacher('Réglages du piano', 'Les valeurs actuelles du piano, relues depuis celui-ci.');
+    reglages.render();
+    status(`Réglages relus depuis le piano : ${n} valeurs${complet ? '' : ' (lecture interrompue)'}.`);
   } catch (e) { status(e.message); }
   finally { $('lire').disabled = false; }
 };
-$('toutEnvoyer').onclick = async () => {
-  if (!(await piano.connecter())) return;
+
+// ---------- Envoi ----------
+// Envoi direct, regroupé par paramètre (les glissières envoient au plus toutes les 120 ms).
+const pending = new Map();
+function resteAEnvoyer(v) { if (aEnvoyer !== v) { aEnvoyer = v; reglages.refresh(); } }
+function changement(id) {
+  presets.marquerModifie();
+  if (!$('direct').checked) aEnvoyer = true;
+  reglages.refresh();
+  if (!$('direct').checked) return;
+  clearTimeout(pending.get(id));
+  pending.set(id, setTimeout(async () => { pending.delete(id); if (await piano.connecter()) envoyerUn(id); else resteAEnvoyer(true); }, 120));
+}
+function messagesDe(id) {
+  if (id === 'Sound') return [K.soundMessage(state.sound)];
+  if (id === 'Reverb') return K.reverbMessages({ on: state.reverb.on });
+  if (id === 'ReverbType') return K.reverbMessages({ type: state.reverb.type });
+  if (id === 'ReverbDepth') return K.reverbMessages({ depth: state.reverb.depth });
+  return [K.paramMessage(id, store(K.paramById(id))[id])];
+}
+async function envoyerUn(id) {
   try {
-    const msgs = K.presetMessages(currentStatePreset(), { sync: false, release: false });
-    $('toutEnvoyer').disabled = true; clearAcks();
+    await piano.synchroniser();
+    for (const m of messagesDe(id)) { piano.envoyer(m); marquerEnvoye(id); }
+  } catch (e) { resteAEnvoyer(true); status(e.message); }
+}
+async function toutEnvoyer() {
+  if (!(await piano.connecter())) return resteAEnvoyer(true);
+  $('toutEnvoyer').disabled = true;
+  try {
+    const msgs = K.presetMessages(presets.actuel(), { sync: false, release: false });
     await piano.synchroniser();
     for (const m of msgs) { piano.envoyer(m); await new Promise((r) => setTimeout(r, 60)); }
-    status(`Réglage appliqué au piano (${msgs.length} messages).`);
-    document.querySelectorAll('.ack').forEach((a) => { if (!a.classList.contains('recu')) a.classList.add('envoye'); });
-  } catch (e) { status(e.message); }
+    resteAEnvoyer(false);
+    status(`Réglage envoyé au piano (${msgs.length} messages).`);
+  } catch (e) { resteAEnvoyer(true); status(e.message); }
   finally { $('toutEnvoyer').disabled = false; }
-};
+}
+$('toutEnvoyer').onclick = toutEnvoyer;
 
-// ---------- Presets ----------
-function showPreset(nom, desc) { $('nomPreset').textContent = nom; $('descPreset').textContent = desc || ''; }
-function currentStatePreset() {
-  const rendering = K.isRendering(state.sound);
-  const vt = {};
-  for (const p of K.PARAMS) {
-    if (p.system || (p.renderingOnly && !rendering) || (p.renderingHidden && rendering)) continue;
-    vt[p.id] = state.vt[p.id] === 0 && p.min === 0 ? 0 : state.vt[p.id];
-  }
-  const system = Object.keys(state.system).length ? { ...state.system } : undefined;
-  return { format: K.PRESET_FORMAT, name: currentPreset?.name || 'Réglage', sound: state.sound, vt, reverb: { ...state.reverb }, system };
-}
-function loadPreset(p, { envoyer = true } = {}) {
-  currentPreset = p;
-  state.vt = { ...defaultsVt(), ...(p.vt || {}) };
-  if (p.sound) {
-    state.sound = p.sound;
-    const s = K.soundByName(p.sound);
-    state.reverb = { on: true, type: K.REVERB_TYPES[s.reverb.type].value, depth: s.reverb.depth };
-  }
-  if (p.reverb) state.reverb = { ...state.reverb, ...p.reverb };
-  if (p.system) state.system = { ...state.system, ...p.system };
-  showPreset(p.name, p.description);
-  render(); clearAcks(); renderPresets();
-  tele({ ev: 'preset', name: p.name });
-  if (envoyer && $('direct').checked) $('toutEnvoyer').click();
-}
-function markEdited() {
-  if (currentPreset && !$('nomPreset').textContent.endsWith('(modifié)')) $('nomPreset').textContent += ' (modifié)';
-}
-function presetItem(p, i) {
-  const errs = p.error ? [p.error] : K.validatePreset(p);
-  const cur = currentPreset && currentPreset.name === p.name && currentPreset.source === p.source;
-  return `<li><button class="preset${errs.length ? ' err' : ''}" data-i="${i}" aria-current="${cur}"${errs.length ? ' disabled' : ''}>
-    <b>${esc(p.name)}</b><span>${esc(errs.length ? 'Invalide : ' + errs[0] : p.description || (p.sound ? p.sound : ''))}</span></button></li>`;
-}
-function renderPresets() {
-  const mine = presets.map((p, i) => [p, i]).filter(([p]) => p.source !== 'kawai');
-  const kawai = presets.map((p, i) => [p, i]).filter(([p]) => p.source === 'kawai');
-  $('mesPresets').innerHTML = mine.length ? mine.map(([p, i]) => presetItem(p, i)).join('') : '<li class="vide">Aucun preset pour l’instant. Demandez-en un à Claude, ou enregistrez le réglage actuel ci-dessous.</li>';
-  $('presetsKawai').innerHTML = kawai.map(([p, i]) => presetItem(p, i)).join('');
-}
-document.querySelector('.presets').addEventListener('click', (e) => {
-  const b = e.target.closest('.preset[data-i]'); if (!b) return;
-  loadPreset(presets[+b.dataset.i]);
-  if (mobile.matches) setMenu(false);
+// ---------- Réglages et presets ----------
+state.vt = defaultsVt();
+const presets = creerPresets({
+  rapides: $('presetsRapides'), status,
+  surChargement: (p, envoyer) => {
+    const direct = envoyer && $('direct').checked;
+    aEnvoyer = !direct;
+    reglages.render();
+    if (direct) toutEnvoyer();
+  },
+  surListe: () => reglages.refresh(),
+});
+const reglages = creerReglages({
+  nav: $('pages'), contenu: $('contenu'), surChangement: changement, preset: presets.infos,
+  actions: (page) => {
+    const { modifie } = presets.infos();
+    return (page === 'essentiel' ? '<button type="button" class="btn plein" data-action="presets">Changer de preset</button>' : '')
+      + (modifie ? '<button type="button" class="btn" data-action="enregistrer">Enregistrer ce réglage</button>' : '')
+      + (aEnvoyer ? '<button type="button" class="btn" data-action="envoyer">Envoyer au piano</button>' : '');
+  },
+});
+$('contenu').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-action]')?.dataset.action;
+  if (a === 'presets') presets.ouvrir();
+  if (a === 'enregistrer') presets.ouvrir({ enregistrer: true });
+  if (a === 'envoyer') toutEnvoyer();
+});
+$('tousPresets').onclick = () => presets.ouvrir();
+
+// ---------- Studio ----------
+// L'enregistreur : il enregistre ce qui est joué, garde les prises en MIDI et les fait rejouer par le piano.
+platine = creerPlatine({
+  hote: $('studio'), connecter: piano.connecter, sortie: piano.sortie, status, tele, serveur: !STATIQUE,
+  surEtat: (etat) => { etatPlatine = etat; majEnCours(); },
 });
 
-// ---------- Menu des presets (burger) ----------
-// Ordinateur : colonne repliable, choix mémorisé. Mobile : tiroir fermé par défaut, par-dessus la page.
-const mobile = matchMedia('(max-width: 960px)');
-const MENU_KEY = 'kawai-menu-ouvert';
-let menuOuvert = false;
-function setMenu(ouvert, { focus = false } = {}) {
-  menuOuvert = ouvert;
-  const a = document.querySelector('.atelier');
-  a.classList.toggle('replie', !ouvert);
-  a.classList.toggle('ouvert', ouvert);
-  $('menu').setAttribute('aria-expanded', ouvert);
-  if (!mobile.matches) localStorage.setItem(MENU_KEY, ouvert ? '1' : '0');
-  // Le tiroir ne devient focalisable qu'à la fin de son animation.
-  if (focus && mobile.matches) { if (ouvert) setTimeout(() => $('fermerMenu').focus(), 320); else $('menu').focus(); }
-}
-const menuParDefaut = () => !mobile.matches && localStorage.getItem(MENU_KEY) !== '0';
-setMenu(menuParDefaut());
-mobile.addEventListener('change', () => setMenu(menuParDefaut()));
-$('menu').onclick = () => setMenu(!menuOuvert, { focus: true });
-$('fermerMenu').onclick = () => setMenu(false, { focus: true });
-$('voile').onclick = () => setMenu(false, { focus: true });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOuvert && mobile.matches) setMenu(false, { focus: true }); });
-// Version statique : les presets enregistrés vivent dans le stockage local du navigateur.
-const LOCAL_KEY = 'kawai-ca99-presets';
-function localPresets() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } }
-let presetsSig = '';
-async function refreshPresets() {
-  try {
-    const list = STATIQUE
-      ? [...localPresets(), ...(await fetch('presets.json').then((r) => r.json()))]
-      : await fetch('api/presets').then((r) => r.json());
-    const sig = JSON.stringify(list.map((p) => [p.file, p.mtime]));
-    if (sig === presetsSig) return;
-    const isFirst = !presetsSig; presetsSig = sig; presets = list;
-    KAWAI_DEFAULT = presets.find((p) => p.source === 'kawai');
-    if (isFirst) { state.vt = defaultsVt(); render(); }
-    renderPresets();
-  } catch { /* serveur arrêté : on réessaie au prochain tour */ }
-}
-$('formSauver').onsubmit = async (e) => {
-  e.preventDefault();
-  const p = { ...currentStatePreset(), name: $('sauverNom').value.trim(), description: $('sauverDesc').value.trim() || undefined, author: 'moi' };
-  if (STATIQUE) {
-    const list = localPresets().filter((x) => x.name !== p.name);
-    const saved = { ...JSON.parse(JSON.stringify(p)), source: 'local', file: 'local:' + p.name, mtime: Date.now() };
-    localStorage.setItem(LOCAL_KEY, JSON.stringify([saved, ...list]));
-    currentPreset = saved;
-    status(`Preset « ${p.name} » enregistré dans ce navigateur. Exportez-le pour le garder ailleurs ou le partager.`);
-  } else {
-    const r = await fetch('api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).then((r) => r.json());
-    if (r.error) return status('Enregistrement impossible : ' + r.error);
-    currentPreset = { ...p, source: 'mine' };
-    status(`Preset « ${p.name} » enregistré dans presets/${r.file}.`);
-  }
-  showPreset(p.name, p.description);
-  $('sauverNom').value = ''; $('sauverDesc').value = '';
-  presetsSig = ''; refreshPresets();
-};
-
-// ---------- Export / import ----------
-const slugify = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'reglage';
-$('exporter').onclick = async () => {
-  const p = currentStatePreset();
-  if (currentPreset?.description) p.description = currentPreset.description;
-  const json = JSON.stringify(p, null, 2) + '\n';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  a.download = slugify(p.name) + '.json';
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  let copied = false;
-  try { await navigator.clipboard.writeText(json); copied = true; } catch { /* presse-papiers refusé : le fichier suffit */ }
-  status(`Réglage exporté dans ${a.download}${copied ? ' et copié dans le presse-papiers' : ''}.`);
-};
-
-// Adresse -> fichiers à lire : gist (via l'API GitHub), fichier brut, ou fichier d'un dépôt GitHub.
-// Un gist peut contenir plusieurs presets ; un lien « …#file-nom-json » désigne l'un d'eux.
-async function fetchPresetFiles(url) {
-  const u = new URL(url);
-  const gist = u.hostname === 'gist.github.com' && u.pathname.match(/^\/(?:[^/]+\/)?([0-9a-f]{20,})/i);
-  if (gist) {
-    const r = await fetch('https://api.github.com/gists/' + gist[1]);
-    if (!r.ok) throw new Error(r.status === 404 ? 'gist introuvable (est-il bien public ou « secret » avec ce lien ?)' : 'GitHub a répondu ' + r.status);
-    let files = Object.values((await r.json()).files || {});
-    const json = files.filter((f) => /\.json$/i.test(f.filename));
-    if (json.length) files = json;
-    const ancre = u.hash.slice(1).toLowerCase();
-    const vise = ancre && files.find((f) => 'file-' + f.filename.toLowerCase().replace(/[^a-z0-9]+/g, '-') === ancre);
-    if (vise) files = [vise];
-    if (!files.length) throw new Error('ce gist ne contient aucun fichier');
-    return Promise.all(files.map(async (f) => ({ text: f.truncated ? await (await fetch(f.raw_url)).text() : f.content, origin: f.filename })));
-  }
-  if (u.hostname === 'github.com' && u.pathname.includes('/blob/')) {
-    u.hostname = 'raw.githubusercontent.com'; u.pathname = u.pathname.replace('/blob/', '/');
-  }
-  const r = await fetch(u);
-  if (!r.ok) throw new Error('le serveur a répondu ' + r.status);
-  return [{ text: await r.text(), origin: u.hostname }];
-}
-// Fichiers -> presets valides. Un fichier peut contenir un preset ou une liste de presets.
-function presetsFrom(files) {
-  const ok = [], ko = [];
-  for (const { text, origin } of files) {
-    let data;
-    try { data = JSON.parse(text); } catch (e) { ko.push(`${origin} : JSON invalide (${e.message})`); continue; }
-    for (const p of Array.isArray(data) ? data : [data]) {
-      const { file, mtime, source, ...clean } = p || {};
-      const errs = K.validatePreset(clean);
-      if (errs.length) ko.push(`${origin}${clean.name ? ' (' + clean.name + ')' : ''} : ${errs[0]}`);
-      else ok.push({ preset: clean, origin });
-    }
-  }
-  return { ok, ko };
-}
-function importPreset({ preset, origin }, { envoyer = true } = {}) {
-  loadPreset({ ...preset, source: 'import' }, { envoyer });
-  $('sauverNom').value = preset.name; $('sauverDesc').value = preset.description || '';
-  status(`Preset « ${preset.name} » importé depuis ${origin}.${envoyer ? '' : ' Cliquez sur « Appliquer au piano » pour l’envoyer.'} « Enregistrer le preset » le garde dans vos presets.`);
-}
-let aChoisir = [];
-function importer(files, opts) {
-  const { ok, ko } = presetsFrom(files);
-  aChoisir = ok;
-  $('choixImport').innerHTML = ok.length > 1
-    ? ok.map(({ preset, origin }, i) => `<li><button class="preset" type="button" data-import="${i}"><b>${esc(preset.name)}</b><span>${esc(preset.description || origin)}</span></button></li>`).join('')
-    : '';
-  $('choixImport').hidden = ok.length < 2;
-  const ignores = ko.length ? ` ${ko.length} ignoré${ko.length > 1 ? 's' : ''} : ${ko.join(' ; ')}` : '';
-  if (!ok.length) throw new Error(ko.join(' ; ') || 'aucun preset trouvé');
-  if (ok.length === 1) { importPreset(ok[0], opts); if (ignores) status($('statut').textContent + ignores); }
-  else status(`${ok.length} presets trouvés : choisissez-en un sous « Importer ».${ignores}`);
-}
-$('choixImport').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-import]'); if (!b) return;
-  importPreset(aChoisir[+b.dataset.import]);
-  $('choixImport').querySelectorAll('.preset').forEach((x) => x.setAttribute('aria-current', x === b));
-});
-$('formImporter').onsubmit = async (e) => {
-  e.preventDefault();
-  const src = $('importSource').value.trim();
-  try {
-    importer(/^https?:\/\//i.test(src) ? await fetchPresetFiles(src) : [{ text: src, origin: 'le texte collé' }]);
-    $('importSource').value = '';
-  } catch (err) { status('Import impossible : ' + err.message); }
-};
-$('importFichierBtn').onclick = () => $('importFichier').click();
-$('importFichier').onchange = async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  try { importer([{ text: await f.text(), origin: f.name }]); } catch (err) { status('Import impossible : ' + err.message); }
-  e.target.value = '';
-};
-
-// ---------- Divers ----------
-let statutTimer;
-function status(t) {
-  const s = $('statut');
-  s.textContent = t; s.classList.add('visible');
-  clearTimeout(statutTimer); statutTimer = setTimeout(() => s.classList.remove('visible'), Math.max(4000, t.length * 70));
-  tele({ ev: 'status', msg: t });
-}
-function log(dir, bytes) {
-  const li = document.createElement('li');
-  li.innerHTML = `${dir} <code>${K.hex(bytes)}</code>`;
-  $('journal').prepend(li);
-  while ($('journal').children.length > 200) $('journal').lastChild.remove();
-}
-
-// ---------- Enregistreur ----------
-// Composant à part : il enregistre ce qui est joué, garde les prises en MIDI et les fait rejouer par le piano.
-platine = creerPlatine({ connecter: piano.connecter, sortie: piano.sortie, status, tele, serveur: !STATIQUE });
-
-await refreshPresets();
-if (!$('groupes').innerHTML) { state.vt = defaultsVt(); render(); }
-if (!STATIQUE) setInterval(refreshPresets, 3000); // les presets créés par Claude apparaissent sans recharger
-else $('mesPresets').previousElementSibling.textContent = 'Mes presets (dans ce navigateur)';
-// Le skill se télécharge depuis le site publié ; la version locale renvoie vers lui.
-if (!STATIQUE) $('lienSkill').href = 'https://owulveryck.github.io/kawai-ca99/kawai-preset-skill.zip';
-// Lien de partage : ?preset=<adresse d'un gist ou d'un JSON>. Le preset s'affiche ; il ne part au piano qu'avec « Appliquer au piano ».
+majLiaison();
+reglages.render();
+// Lien de partage : ?preset=<adresse d'un gist ou d'un JSON>. Le preset s'affiche ; il ne part au piano que sur demande.
 // Un « #file-… » non encodé atterrit dans l'ancre de la page : on le rend au lien du gist.
 let lien = new URLSearchParams(location.search).get('preset');
 if (lien && !lien.includes('#') && location.hash.startsWith('#file-')) lien += location.hash;
-if (lien) fetchPresetFiles(lien).then((files) => importer(files, { envoyer: false })).catch((err) => status('Import du lien impossible : ' + err.message));
+if (lien) reglages.ouvrir('essentiel', { focus: false });
+choisirEspace(!lien && localStorage.getItem(CLE_ESPACE) === 'studio' ? 'studio' : 'reglages', { focus: false });
+await presets.actualiser();
+if (!STATIQUE) setInterval(presets.actualiser, 3000); // les presets créés par Claude apparaissent sans recharger
+if (lien) presets.importerLien(lien);
 tele({ ev: 'page-load', ui: 'reglage' });
 // Déjà autorisé dans Chrome : on se connecte sans attendre de clic.
 navigator.permissions?.query({ name: 'midi', sysex: true }).then((r) => { if (r.state === 'granted') piano.connecter(); }).catch(() => {});

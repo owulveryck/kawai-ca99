@@ -1,5 +1,5 @@
 // Platine : enregistre ce qui est joué sur le piano, garde les prises, et les fait rejouer par le piano.
-// Composant autonome, monté par web/index.html : il construit sa barre, son tiroir et son style.
+// Composant autonome, monté par web/index.html dans l'espace Studio (hote) : il construit sa barre, sa liste et son style.
 //
 // Une prise est un fichier MIDI standard (midi-fichier.js), stocké tel qu'il sera exporté, dans
 // IndexedDB (le navigateur). Avec server.js, chaque prise enregistrée est aussi écrite dans
@@ -29,8 +29,8 @@ const ICONES = {
 };
 
 const CSS = `
-.platine{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none}
-.pl-barre{pointer-events:auto;display:flex;align-items:center;gap:10px 14px;padding:10px clamp(12px,3vw,40px);background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-top:1px solid var(--trait);box-shadow:0 -10px 28px -18px rgba(32,36,42,.3)}
+.platine{display:grid;gap:20px;max-width:1060px;margin:0 auto}
+.pl-barre{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:20px;border-radius:22px;background:var(--blanc)}
 .pl-rec{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px 0 15px;border-radius:999px;border:1px solid var(--trait);background:var(--blanc);font-weight:600;font-size:15px;cursor:pointer;flex:none;transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
 .pl-rec:hover{border-color:#AEB7C0}
 .pl-pastille{width:14px;height:14px;border-radius:50%;background:var(--feutre);flex:none;transition:border-radius .2s,width .2s,height .2s,background .2s}
@@ -46,36 +46,31 @@ const CSS = `
 .pl-rond[data-etat=lecture]{background:var(--ebene);border-color:var(--ebene);color:#fff}
 .pl-temps{font-weight:600;font-size:17px;min-width:4.6ch;text-align:right;flex:none;color:var(--ebene)}
 .pl-temps small{font-weight:400;font-size:14px;color:var(--gris)}
-.pl-piste{flex:1 1 200px;position:relative;height:44px;border-radius:10px;background:var(--papier);box-shadow:inset 0 0 0 1px #E1E6EA;overflow:hidden}
+.pl-piste{flex:1 0 100%;order:-1;position:relative;height:clamp(130px,26vh,240px);border-radius:14px;background:var(--papier);overflow:hidden}
 .pl-piste canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pl-titre{position:absolute;left:8px;top:50%;transform:translateY(-50%);max-width:calc(100% - 16px);padding:2px 8px;border-radius:6px;background:rgba(246,248,249,.88);font:italic 400 15px/1.2 var(--texte);color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.pl-titre{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);padding:2px 8px;border-radius:6px;background:rgba(246,248,249,.88);font:400 15px/1.2 var(--ui);color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .pl-titre:empty{display:none}
-.pl-ouvrir{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);font-weight:600;font-size:15px;cursor:pointer;flex:none}
-.pl-ouvrir:hover{border-color:#AEB7C0}
-.pl-ouvrir svg{width:18px;height:18px}
-.pl-ouvrir[aria-expanded=true]{background:var(--ebene);border-color:var(--ebene);color:#fff}
-.pl-nb{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--fiche);color:var(--ebene);font-size:12.5px;line-height:22px;text-align:center}
-.pl-ouvrir[aria-expanded=true] .pl-nb{background:rgba(255,255,255,.18);color:#fff}
-.pl-tiroir{pointer-events:auto;position:absolute;right:clamp(12px,3vw,40px);bottom:calc(100% + 10px);width:min(480px,calc(100vw - 24px));max-height:min(62vh,560px);display:flex;flex-direction:column;background:var(--blanc);border:1px solid var(--trait);border-radius:16px;box-shadow:0 24px 56px -16px rgba(32,36,42,.38)}
-.pl-tiroir header{padding:16px 18px 10px;border-bottom:1px solid var(--trait)}
-.pl-tiroir h2{font-size:18px;margin:0}
-.pl-tiroir header p{font:italic 400 14.5px/1.45 var(--texte);color:var(--gris);margin:2px 0 0}
-.pl-liste{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
-.pl-vide{font:italic 15px/1.5 var(--texte);color:var(--gris);padding:14px 12px}
+.pl-nb{display:inline-block;margin-left:10px;vertical-align:2px;font-weight:600;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--fiche);color:var(--ebene);font-size:12.5px;line-height:22px;text-align:center}
+.pl-tiroir{background:var(--blanc);border-radius:22px}
+.pl-tiroir header{padding:20px 24px 14px;border-bottom:1px solid var(--trait)}
+.pl-tiroir h2{font-size:20px;font-weight:650;letter-spacing:-.01em;margin:0}
+.pl-tiroir header p{font:400 14.5px/1.45 var(--ui);color:var(--gris);margin:2px 0 0}
+.pl-liste{list-style:none;margin:0;padding:8px 12px}
+.pl-vide{font:400 15px/1.5 var(--ui);color:var(--gris);padding:14px 12px}
 .pl-prise{display:flex;align-items:center;gap:4px;border-radius:10px;padding:2px 4px 2px 0}
 .pl-prise:hover{background:var(--papier)}
-.pl-prise[aria-current=true]{background:var(--papier);box-shadow:inset 3px 0 0 var(--feutre)}
+.pl-prise[aria-current=true]{background:var(--papier);box-shadow:inset 3px 0 0 var(--ebene)}
 .pl-choisir{flex:1;text-align:left;border:0;background:none;padding:8px 10px 8px 12px;border-radius:10px;cursor:pointer;overflow:hidden}
 div.pl-choisir{cursor:default}
 .pl-choisir b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pl-choisir span{display:block;font:400 13.5px/1.35 var(--texte);color:var(--gris)}
+.pl-choisir span{display:block;font:400 13.5px/1.35 var(--ui);color:var(--gris)}
 .pl-choisir input{width:100%;min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--ebene);font-weight:600}
 .pl-act{width:36px;height:36px;border-radius:8px;border:0;background:none;color:var(--gris);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .pl-act:hover{background:var(--blanc);color:var(--ebene);box-shadow:0 1px 3px rgba(32,36,42,.12)}
 .pl-act[data-act=supprimer]:hover{color:var(--feutre)}
 .pl-act svg{width:17px;height:17px}
 .pl-tiroir footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 18px 16px;border-top:1px solid var(--trait)}
-.pl-tiroir footer p{flex:1 1 200px;font:400 13.5px/1.4 var(--texte);color:var(--gris);margin:0}
+.pl-tiroir footer p{flex:1 1 200px;font:400 13.5px/1.4 var(--ui);color:var(--gris);margin:0}
 .pl-partition{width:min(1040px,calc(100vw - 24px));height:calc(100vh - 32px);max-height:none;padding:0;border:0;border-radius:18px;background:var(--fiche);color:var(--ebene);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
 .pl-partition[open]{display:flex;flex-direction:column}
 .pl-partition [hidden]{display:none!important}
@@ -83,7 +78,7 @@ div.pl-choisir{cursor:default}
 .pl-partition header{display:flex;align-items:flex-start;gap:16px;padding:18px 22px 12px}
 .pl-partition header div{flex:1}
 .pl-partition h2{font-size:21px;margin:0;letter-spacing:-.01em}
-.pl-partition header p{font:italic 400 15px/1.4 var(--texte);color:var(--gris);margin:2px 0 0}
+.pl-partition header p{font:400 15px/1.4 var(--ui);color:var(--gris);margin:2px 0 0}
 .pl-fermer{width:40px;height:40px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);font-size:22px;line-height:1;cursor:pointer;flex:none}
 .pl-options{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:0 22px 14px;border-bottom:1px solid var(--trait)}
 .pl-options label{display:grid;gap:4px;font-size:13.5px;font-weight:600;color:var(--gris)}
@@ -92,16 +87,15 @@ div.pl-choisir{cursor:default}
 .pl-options .case{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:400;color:var(--ebene);font-size:15px}
 .pl-options .case input{width:18px;height:18px;accent-color:var(--ebene)}
 .pl-options .pousse{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.pl-resume{margin:0;padding:12px 22px;font:400 15px/1.5 var(--texte);color:var(--ebene)}
+.pl-resume{margin:0;padding:12px 22px;font:400 15px/1.5 var(--ui);color:var(--ebene)}
 .pl-resume b{font:600 15px var(--ui)}
 .pl-pages{flex:1;overflow:auto;padding:4px 22px 22px;display:grid;gap:16px;justify-items:center}
 .pl-pages img{width:min(100%,820px);height:auto;background:#fff;border-radius:6px;box-shadow:var(--ombre)}
 .pl-pages .pl-vide{max-width:60ch;text-align:center;align-self:center}
-@media(max-width:720px){
-  .pl-barre{flex-wrap:wrap}
-  .pl-piste{order:5;flex-basis:100%;height:36px}
-  .pl-ouvrir{margin-left:auto}
-  .pl-ouvrir .pl-lbl{display:none}
+@media(max-width:620px){
+  .pl-prise{flex-wrap:wrap;justify-content:flex-end;padding-bottom:6px}
+  .pl-choisir{flex:1 0 100%}
+  .pl-act{width:44px;height:44px}
 }
 `;
 
@@ -126,7 +120,8 @@ async function table(mode, f) {
   });
 }
 
-export function creerPlatine({ connecter, sortie, status, tele = () => {}, serveur = false }) {
+// surEtat(etat) : 'repos' | 'attente' | 'enregistre' | 'lecture', pour que la page le montre dans les autres espaces.
+export function creerPlatine({ hote, connecter, sortie, status, surEtat = () => {}, tele = () => {}, serveur = false }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -135,27 +130,23 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   racine.className = 'platine';
   racine.setAttribute('aria-label', 'Enregistreur');
   racine.innerHTML = `
-    <div class="pl-tiroir" id="plTiroir" hidden role="dialog" aria-labelledby="plTitreTiroir">
-      <header><h2 id="plTitreTiroir">Enregistrements</h2><p>Vos prises, gardées dans ce navigateur au format MIDI. Le piano peut les rejouer.</p></header>
+    <div class="pl-barre">
+      <button class="pl-rec" id="plRec" type="button" data-etat="repos"><span class="pl-pastille" aria-hidden="true"></span><span class="pl-lbl">Enregistrer</span></button>
+      <button class="pl-rond" id="plJouer" type="button" title="Faire jouer la prise par le piano">${ICONES.jouer}<span class="sr">Écouter sur le piano</span></button>
+      <span class="pl-temps" id="plTemps" aria-hidden="true">0:00</span>
+      <div class="pl-piste"><canvas id="plRoll" aria-hidden="true"></canvas><span class="pl-titre" id="plTitre"></span></div>
+    </div>
+    <section class="pl-tiroir" aria-labelledby="plTitreTiroir">
+      <header><h2 id="plTitreTiroir">Enregistrements<span class="pl-nb" id="plNb">0</span></h2><p>Vos prises, gardées dans ce navigateur au format MIDI. Le piano peut les rejouer.</p></header>
       <ul class="pl-liste" id="plListe"></ul>
       <footer>
         <button class="btn" type="button" id="plImporter">${ICONES.ouvrir}Ouvrir un fichier MIDI…</button>
         <p>Un .mid venu d’ailleurs se joue aussi sur le piano.</p>
         <input type="file" id="plFichier" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
       </footer>
-    </div>
-    <div class="pl-barre">
-      <button class="pl-rec" id="plRec" type="button" data-etat="repos"><span class="pl-pastille" aria-hidden="true"></span><span class="pl-lbl">Enregistrer</span></button>
-      <button class="pl-rond" id="plJouer" type="button" title="Faire jouer la prise par le piano">${ICONES.jouer}<span class="sr">Écouter sur le piano</span></button>
-      <span class="pl-temps" id="plTemps" aria-hidden="true">0:00</span>
-      <div class="pl-piste"><canvas id="plRoll" aria-hidden="true"></canvas><span class="pl-titre" id="plTitre"></span></div>
-      <button class="pl-ouvrir" id="plOuvrir" type="button" aria-expanded="false" aria-controls="plTiroir" title="Vos enregistrements">${ICONES.liste}<span class="pl-lbl">Enregistrements</span><span class="pl-nb" id="plNb">0</span></button>
-    </div>`;
-  document.body.append(racine);
+    </section>`;
+  hote.append(racine);
   const $ = (id) => racine.querySelector('#' + id);
-
-  // La page garde la place de la barre (contenu, notifications, colonne des presets).
-  new ResizeObserver(() => document.documentElement.style.setProperty('--platine-h', racine.querySelector('.pl-barre').offsetHeight + 'px')).observe(racine.querySelector('.pl-barre'));
 
   // ---------- État ----------
   let etat = 'repos';        // repos | attente | enregistre | lecture
@@ -364,6 +355,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   }
   function majBoutons() {
     const rec = $('plRec'), jouerBtn = $('plJouer');
+    surEtat(etat);
     rec.dataset.etat = etat;
     rec.querySelector('.pl-lbl').textContent = { repos: 'Enregistrer', attente: 'En attente…', enregistre: 'Arrêter', lecture: 'Enregistrer' }[etat];
     rec.title = { repos: 'Enregistrer ce que vous jouez sur le piano', attente: 'Jouez une note pour commencer ; cliquez pour annuler', enregistre: 'Arrêter et garder la prise', lecture: 'Arrêter la lecture et enregistrer' }[etat];
@@ -425,7 +417,7 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
     for (const s of pedale) if (s.fin >= de && s.debut <= a) ctx.fillRect(X(s.debut), h - 2.5, Math.max(1, X(s.fin) - X(s.debut)), 2.5);
     for (const n of visibles) {
       const actif = tete !== null && n.debut <= tete && n.fin >= tete;
-      ctx.fillStyle = actif ? '#A8243A' : `rgba(32,36,42,${(0.3 + 0.6 * n.velocite / 127).toFixed(2)})`;
+      ctx.fillStyle = actif ? '#A8243A' : `rgba(27,29,33,${(0.3 + 0.6 * n.velocite / 127).toFixed(2)})`;
       ctx.fillRect(X(n.debut), Y(n.note) - hn / 2, Math.max(1.5, X(n.fin) - X(n.debut)), hn);
     }
     if (tete !== null) { ctx.fillStyle = '#A8243A'; ctx.fillRect(Math.min(w - 2, X(tete)), 0, 2, h); }
@@ -435,14 +427,6 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
   // ---------- Interaction ----------
   $('plRec').onclick = () => (etat === 'attente' || etat === 'enregistre' ? arreter() : demarrer());
   $('plJouer').onclick = () => (etat === 'lecture' ? arreterLecture() : jouer());
-  const ouvrirTiroir = (ouvert) => {
-    $('plTiroir').hidden = !ouvert;
-    $('plOuvrir').setAttribute('aria-expanded', ouvert);
-    if (ouvert) $('plTiroir').querySelector('[aria-current=true] .pl-choisir, .pl-choisir, #plImporter')?.focus();
-  };
-  $('plOuvrir').onclick = () => ouvrirTiroir($('plTiroir').hidden);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('plTiroir').hidden && !e.target.closest('.pl-choisir input')) { ouvrirTiroir(false); $('plOuvrir').focus(); } });
-  document.addEventListener('pointerdown', (e) => { if (!$('plTiroir').hidden && !racine.contains(e.target)) ouvrirTiroir(false); });
   $('plImporter').onclick = () => $('plFichier').click();
   $('plFichier').onchange = (e) => { const f = e.target.files[0]; if (f) importer(f); e.target.value = ''; };
   $('plListe').addEventListener('click', (e) => {
@@ -523,7 +507,6 @@ export function creerPlatine({ connecter, sortie, status, tele = () => {}, serve
     f.moteur.value = serveur && localStorage.getItem('partition-moteur') === 'lilypond' ? 'lilypond' : 'verovio';
     boutonsMoteur();
     q('#plPartNom').textContent = p.nom;
-    ouvrirTiroir(false);
     dlg.showModal();
     calculer();
   }

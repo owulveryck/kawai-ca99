@@ -29,6 +29,7 @@ const v = {
   presets: empreinte('data/kawai-vt-presets.json', ...fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => 'presets/' + f)),
   polices: empreinte('web/fonts/fonts.css'),
   style: empreinte('web/style.css'),
+  ca99: empreinte('web/ca99.svg'),
 };
 const remplacer = (texte, origine, paires) => {
   for (const [avant, apres] of paires) {
@@ -39,13 +40,12 @@ const remplacer = (texte, origine, paires) => {
 };
 let html = remplacer(r('web/index.html'), 'web/index.html', [
   ['<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="kawai-statique" content="1">'],
-  ["fetch('presets.json')", `fetch('presets.json?v=${v.presets}')`],
   ['href="fonts/fonts.css"', `href="fonts/fonts.css?v=${v.polices}"`],
   ['href="style.css"', `href="style.css?v=${v.style}"`],
 ]);
 // Modules : chaque import './x.js' devient './x.js?v=<empreinte du module tel que publié>'. Les empreintes
 // se calculent des feuilles vers la racine : un module change d'adresse dès qu'un module qu'il importe change.
-const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'platine.js'];
+const MODULES = ['kawai-ca99.js', 'outils.js', 'etat.js', 'planches.js', 'midi-bluetooth.js', 'piano.js', 'reglages.js', 'presets.js', 'midi-fichier.js', 'lissage.js', 'gravure.js', 'lilypond.js', 'mei.js', 'platine.js'];
 const publie = {};
 const versionner = (texte, origine) => texte.replace(/from '\.\/([\w-]+\.js)'/g, (m, f) => {
   if (!publie[f]) throw new Error(`${origine} importe ${f}, absent de MODULES ou importé avant d'être publié`);
@@ -53,11 +53,12 @@ const versionner = (texte, origine) => texte.replace(/from '\.\/([\w-]+\.js)'/g,
 });
 for (const f of MODULES) {
   let texte = versionner(r('web/' + f), f);
+  if (f === 'presets.js') texte = remplacer(texte, 'web/presets.js', [["fetch('presets.json')", `fetch('presets.json?v=${v.presets}')`]]);
   if (f === 'etat.js') texte = remplacer(texte, 'web/etat.js', [["fetch('data/touch-curves.json')", `fetch('data/touch-curves.json?v=${v.courbes}')`]]);
   publie[f] = { texte, v: crypto.createHash('sha256').update(texte).digest('hex').slice(0, 10) };
   fs.writeFileSync(path.join(OUT, f), texte);
 }
-html = versionner(html, 'web/index.html');
+html = versionner(html, 'web/index.html').replaceAll('src="ca99.svg"', `src="ca99.svg?v=${v.ca99}"`);
 // Verovio, sous un chemin qui porte sa version (la page l'importe à la demande).
 if (!publie['platine.js'].texte.includes(`VEROVIO = '${VERSION_VEROVIO}'`)) throw new Error(`web/platine.js n'attend pas Verovio ${VERSION_VEROVIO} (tools/verovio.mjs)`);
 const sourceVerovio = await obtenirVerovio();
@@ -66,7 +67,7 @@ for (const f of ['verovio-module.mjs', 'verovio.mjs']) fs.copyFileSync(path.join
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'data/touch-curves.json'), path.join(OUT, 'data/touch-curves.json'));
 fs.cpSync(path.join(ROOT, 'web/fonts'), path.join(OUT, 'fonts'), { recursive: true });
-for (const f of ['style.css', 'favicon.svg', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
+for (const f of ['style.css', 'ca99.svg', 'favicon.svg', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
 
 const mine = fs.readdirSync(path.join(ROOT, 'presets')).filter((f) => f.endsWith('.json')).sort().map((f) => {
   const p = JSON.parse(r('presets/' + f));
